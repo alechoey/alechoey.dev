@@ -4,9 +4,9 @@
 
 ## Company History
 - Komodo (https://komodo.insure): Co-founder & CTO — commercial insurance platform and AI-assisted underwriting workflows.
-- Mutiny (https://www.mutinyhq.com): Staff Software Engineer — AI-powered B2B web personalization and GTM platform.
-- Swiftype: Software Engineer — site and enterprise search (acquired by Elastic).
-- BrightRoll: Software Engineer — programmatic video advertising infrastructure (acquired by Yahoo).
+- Mutiny (https://www.mutinyhq.com): Employee #4 (Seed to Scale, Mission SF) — early-stage builder across EPD & GTM, massive growth, and early AI adoption.
+- Swiftype: Software Engineer — fast-paced startup with a great team, acquired by Elastic through the Elastic IPO.
+- BrightRoll: Software Engineer — later-stage startup with complex workflows and mature engineering/product dynamics, acquired by Yahoo.
 
 ## Projects
 - Pintboard (https://pintboard.alechoey.dev): Private beer journal for web, iOS, and Android. Prints a unique two-plate beermat for every beer and works offline in pub cellars.
