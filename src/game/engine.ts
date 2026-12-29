@@ -176,6 +176,7 @@ export class PlatformerEngine {
   private onKeyDownBound: (e: KeyboardEvent) => void;
   private onKeyUpBound: (e: KeyboardEvent) => void;
   private onBlurBound: () => void;
+  private resizeObserver: ResizeObserver | null = null;
 
   constructor(canvas: HTMLCanvasElement, callbacks: EngineCallbacks) {
     this.canvas = canvas;
@@ -221,6 +222,8 @@ export class PlatformerEngine {
 
   stop(): void {
     cancelAnimationFrame(this.rafId);
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = null;
     window.removeEventListener("resize", this.onResizeBound);
     window.removeEventListener("keydown", this.onKeyDownBound);
     window.removeEventListener("keyup", this.onKeyUpBound);
@@ -309,11 +312,16 @@ export class PlatformerEngine {
 
   private resize(): void {
     const rect = this.canvas.getBoundingClientRect();
-    const aspect = rect.width > 0 && rect.height > 0 ? rect.width / rect.height : 16 / 9;
-    this.viewW = Math.max(260, Math.min(540, Math.round(VIEW_H * aspect)));
-    this.canvas.width = this.viewW;
-    this.canvas.height = VIEW_H;
-    this.ctx.imageSmoothingEnabled = false;
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const aspect = rect.width / rect.height;
+    // Match exact display aspect ratio so every logical pixel stays 1:1 square (never stretched!)
+    const nextW = Math.max(160, Math.min(600, Math.round(VIEW_H * aspect)));
+    if (nextW !== this.viewW || this.canvas.width !== nextW || this.canvas.height !== VIEW_H) {
+      this.viewW = nextW;
+      this.canvas.width = this.viewW;
+      this.canvas.height = VIEW_H;
+      this.ctx.imageSmoothingEnabled = false;
+    }
   }
 
   private bindEvents(): void {
@@ -321,6 +329,10 @@ export class PlatformerEngine {
     window.addEventListener("keydown", this.onKeyDownBound);
     window.addEventListener("keyup", this.onKeyUpBound);
     window.addEventListener("blur", this.onBlurBound);
+    if (typeof ResizeObserver !== "undefined") {
+      this.resizeObserver = new ResizeObserver(() => this.resize());
+      this.resizeObserver.observe(this.canvas);
+    }
   }
 
   private handleKeyDown(e: KeyboardEvent): void {

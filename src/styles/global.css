@@ -128,6 +128,12 @@ a:focus-visible {
   height: 100%;
 }
 
+.game-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
 .game-canvas {
   display: block;
   width: 100%;
@@ -814,6 +820,10 @@ a:focus-visible {
 }
 
 .biome-mechanic-badge {
+  position: fixed;
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 34px);
+  right: max(18px, env(safe-area-inset-right));
+  z-index: 24;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -829,6 +839,7 @@ a:focus-visible {
   letter-spacing: 0.015em;
   color: var(--ink-muted);
   white-space: nowrap;
+  pointer-events: none;
   transition: border-color 240ms ease, opacity 200ms ease;
 }
 
@@ -1389,22 +1400,33 @@ a.plain-contact-value:hover {
   }
 }
 
-@media (max-width: 820px) {
-  .hud-top {
-    padding: max(10px, env(safe-area-inset-top)) 12px 8px;
+/* Portrait & Phone Handheld Console Layout:
+   Keeps the pixel canvas at a crisp 16:10 wide ratio (100% 1:1 square pixels, zero vertical stretch!)
+   with the editorial context card cleanly docked below and tactile thumb controls pinned at bottom. */
+@media (max-width: 820px), (max-aspect-ratio: 1 / 1) {
+  .world-shell[data-mode="game"] {
+    display: flex;
+    flex-direction: column;
+    height: 100svh;
+    overflow: hidden;
+    background: var(--bg);
+  }
+
+  .world-shell[data-mode="game"] .hud-top {
+    position: static;
+    flex: 0 0 auto;
+    padding: max(10px, env(safe-area-inset-top)) 12px 6px;
     gap: 8px;
   }
 
-  .biome-nav {
+  .world-shell[data-mode="game"] .biome-nav {
     display: none;
   }
 
-  .mobile-biome-strip {
-    position: fixed;
-    top: calc(max(10px, env(safe-area-inset-top)) + 40px);
-    left: 12px;
-    right: 12px;
-    z-index: 28;
+  .world-shell[data-mode="game"] .mobile-biome-strip {
+    position: static;
+    flex: 0 0 auto;
+    margin: 0 12px 8px;
     display: flex;
     align-items: center;
     gap: 4px;
@@ -1413,8 +1435,6 @@ a.plain-contact-value:hover {
     background: var(--hud-bg);
     border: 1px solid var(--hud-border);
     box-shadow: var(--hud-highlight);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
     overflow-x: auto;
     scrollbar-width: none;
   }
@@ -1434,10 +1454,74 @@ a.plain-contact-value:hover {
     display: none;
   }
 
-  .context-dock {
-    top: calc(max(10px, env(safe-area-inset-top)) + 84px);
-    left: 12px;
-    width: calc(100vw - 24px);
+  .world-shell[data-mode="game"] .game-layer {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .world-shell[data-mode="game"] .game-stage {
+    flex: 1 1 auto;
+    width: 100%;
+    height: auto;
+    min-height: 210px;
+    max-height: min(62svh, 108vw);
+    border-top: 1px solid var(--hud-border);
+    border-bottom: 1px solid var(--accent-border);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.4);
+    overflow: hidden;
+  }
+
+  .world-shell[data-mode="game"] .biome-banner {
+    position: absolute;
+    top: 10px;
+    bottom: auto;
+    left: 50%;
+    padding: 6px 14px 7px;
+    max-width: calc(100% - 24px);
+  }
+
+  .biome-banner-title {
+    font-size: 11.5px;
+  }
+
+  .biome-banner-hint {
+    font-size: 9.5px;
+    white-space: normal;
+  }
+
+  .world-shell[data-mode="game"] .biome-mechanic-badge {
+    position: absolute;
+    bottom: 6px;
+    right: 8px;
+    z-index: 10;
+    font-size: 9.5px;
+    padding: 2.5px 8px;
+    max-width: calc(100% - 16px);
+    background: rgba(11, 13, 21, 0.78);
+  }
+
+  .world-shell[data-mode="game"] .context-dock {
+    position: static;
+    flex: 0 1 auto;
+    min-height: 0;
+    max-height: 46svh;
+    width: 100%;
+    padding: 10px 12px 10px;
+    overflow-y: auto;
+    pointer-events: auto;
+  }
+
+  .world-shell[data-mode="game"] .context-card {
+    box-shadow: var(--hud-highlight);
+    background: rgba(16, 19, 30, 0.92);
+  }
+
+  .world-shell[data-mode="game"] .context-card[data-collapsed="true"] {
+    width: 100%;
+    max-width: 100%;
   }
 
   .context-header {
@@ -1446,7 +1530,7 @@ a.plain-contact-value:hover {
 
   .context-body-wrap {
     padding: 6px 13px 10px;
-    gap: 4px;
+    gap: 5px;
   }
 
   .context-title {
@@ -1454,41 +1538,42 @@ a.plain-contact-value:hover {
   }
 
   .context-body {
-    font-size: 12.5px;
-    line-height: 1.48;
+    font-size: 13px;
+    line-height: 1.5;
   }
 
   .context-stepper {
     padding: 7px 12px 7px 13px;
   }
 
+  .world-shell[data-mode="game"] .hud-bottom {
+    position: static;
+    flex: 0 0 auto;
+    margin-top: auto;
+    padding: 8px 12px max(12px, env(safe-area-inset-bottom));
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    border-top: 1px solid var(--hud-border);
+    background: rgba(10, 12, 20, 0.96);
+  }
+
   .key-hints {
     display: none;
   }
 
-  .biome-mechanic-badge {
-    display: none;
-  }
-
-  .biome-banner {
-    top: auto;
-    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 60px);
-    padding: 8px 16px 9px;
-    max-width: calc(100vw - 24px);
-  }
-
-  .biome-banner-title {
-    font-size: 12px;
-  }
-
-  .biome-banner-hint {
-    font-size: 10px;
-    white-space: normal;
+  .world-track-group {
+    align-items: center;
+    flex: 1 1 auto;
+    min-width: 0;
   }
 
   .world-track {
-    padding: 5px 9px;
-    gap: 7px;
+    padding: 6px 10px;
+    gap: 6px;
+    width: 100%;
+    max-width: 180px;
+    justify-content: center;
   }
 
   .track-biome,
@@ -1497,17 +1582,83 @@ a.plain-contact-value:hover {
   }
 
   .track-rail {
-    width: 96px;
+    width: 100%;
   }
 
   .touch-pad {
     display: flex;
+    flex: 0 0 auto;
   }
 
-  .hud-bottom {
-    left: 12px;
-    right: 12px;
-    align-items: center;
+  .touch-btn {
+    width: 50px;
+    height: 46px;
+    font-size: 16px;
+  }
+
+  .touch-btn.jump {
+    width: 78px;
+    height: 46px;
+    font-size: 12px;
+  }
+}
+
+/* Compact short phones (e.g. iPhone SE 375x667) so the entire card + stepper fits without scrolling */
+@media (max-width: 820px) and (max-height: 740px) {
+  .world-shell[data-mode="game"] .hud-top {
+    padding: max(8px, env(safe-area-inset-top)) 10px 4px;
+  }
+
+  .world-shell[data-mode="game"] .mobile-biome-strip {
+    margin: 0 10px 6px;
+  }
+
+  .world-shell[data-mode="game"] .context-dock {
+    padding: 7px 10px 7px;
+  }
+
+  .context-header {
+    padding: 7px 11px 0 12px;
+  }
+
+  .context-body-wrap {
+    padding: 4px 12px 8px;
+    gap: 3px;
+  }
+
+  .context-title {
+    font-size: 18.5px;
+  }
+
+  .context-sub {
+    font-size: 11px;
+  }
+
+  .context-body {
+    font-size: 12.2px;
+    line-height: 1.42;
+  }
+
+  .context-foot {
+    margin-top: 3px;
+  }
+
+  .context-stepper {
+    padding: 5px 11px 6px 12px;
+  }
+
+  .world-shell[data-mode="game"] .hud-bottom {
+    padding: 6px 10px max(8px, env(safe-area-inset-bottom));
+  }
+
+  .touch-btn {
+    width: 46px;
+    height: 42px;
+  }
+
+  .touch-btn.jump {
+    width: 72px;
+    height: 42px;
   }
 }
 

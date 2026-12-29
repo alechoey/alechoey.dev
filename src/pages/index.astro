@@ -96,37 +96,50 @@ const worldEnd = BIOMES[BIOMES.length - 1]!.xEnd;
 
     <!-- Interactive Pixel Platformer Layer -->
     <div class="game-layer">
-      <canvas
-        class="game-canvas"
-        data-game-canvas
-        aria-label="Interactive pixel-art platformer portfolio for Alec Hoey. Use arrow keys or WASD and Space to explore biomes, or switch to Plain view."
-      ></canvas>
+      <div class="game-stage">
+        <canvas
+          class="game-canvas"
+          data-game-canvas
+          aria-label="Interactive pixel-art platformer portfolio for Alec Hoey. Use arrow keys or WASD and Space to explore biomes, or switch to Plain view."
+        ></canvas>
 
-      <!-- Floating Editorial Context Card -->
-      <ContextCard initial={initial} />
-
-      <!-- Floating Chapter-Style Biome Entry Banner -->
-      <div
-        class="biome-banner hud-game-only"
-        data-biome-banner
-        role="status"
-        aria-live="polite"
-        aria-atomic="true"
-      >
-        <div class="biome-banner-eyebrow">
-          <span class="biome-banner-rule" aria-hidden="true"></span>
-          <span class="biome-banner-code" data-banner-code>{initialBiome.code}</span>
-          <span class="biome-banner-rule" aria-hidden="true"></span>
-        </div>
-        <div class="biome-banner-title" data-banner-title>{initialBiomeName}</div>
+        <!-- Floating Chapter-Style Biome Entry Banner -->
         <div
-          class="biome-banner-hint"
-          data-banner-hint
-          data-empty={initialMechanicHint ? "false" : "true"}
+          class="biome-banner hud-game-only"
+          data-biome-banner
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
         >
-          {initialMechanicHint}
+          <div class="biome-banner-eyebrow">
+            <span class="biome-banner-rule" aria-hidden="true"></span>
+            <span class="biome-banner-code" data-banner-code>{initialBiome.code}</span>
+            <span class="biome-banner-rule" aria-hidden="true"></span>
+          </div>
+          <div class="biome-banner-title" data-banner-title>{initialBiomeName}</div>
+          <div
+            class="biome-banner-hint"
+            data-banner-hint
+            data-empty={initialMechanicHint ? "false" : "true"}
+          >
+            {initialMechanicHint}
+          </div>
+        </div>
+
+        <!-- Subtle Active Biome Mechanic Pill (sits over underground earth on portrait, above track on desktop) -->
+        <div
+          class="biome-mechanic-badge hud-game-only"
+          data-mechanic-badge
+          data-empty={initialMechanicHint ? "false" : "true"}
+          aria-label="Active biome mechanics"
+        >
+          <span class="mechanic-pip" aria-hidden="true"></span>
+          <span class="mechanic-text" data-mechanic-hint>{initialMechanicHint}</span>
         </div>
       </div>
+
+      <!-- Floating Editorial Context Card (docked below game stage on portrait/phone) -->
+      <ContextCard initial={initial} />
 
       <!-- Bottom Controls & World Progress Minimap -->
       <div class="hud-bottom">
@@ -142,16 +155,6 @@ const worldEnd = BIOMES[BIOMES.length - 1]!.xEnd;
         </div>
 
         <div class="world-track-group">
-          <div
-            class="biome-mechanic-badge"
-            data-mechanic-badge
-            data-empty={initialMechanicHint ? "false" : "true"}
-            aria-label="Active biome mechanics"
-          >
-            <span class="mechanic-pip" aria-hidden="true"></span>
-            <span class="mechanic-text" data-mechanic-hint>{initialMechanicHint}</span>
-          </div>
-
           <div class="world-track" aria-label="World progress">
             <span class="track-biome" data-track-biome>{initialBiomeName}</span>
             <div class="track-rail" aria-hidden="true">
