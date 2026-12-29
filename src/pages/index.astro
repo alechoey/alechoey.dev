@@ -1,0 +1,512 @@
+---
+import ContextCard from "../components/ContextCard.astro";
+import PlainPortfolio from "../components/PlainPortfolio.astro";
+import { BIOMES, LANDMARKS, PROFILE } from "../data/site";
+import Base from "../layouts/Base.astro";
+
+const initial = LANDMARKS[0]!;
+const worldEnd = BIOMES[BIOMES.length - 1]!.xEnd;
+---
+
+<Base
+  title={`${PROFILE.name} — Startup Addict & Technologist`}
+  description={PROFILE.headline}
+>
+  <div class="world-shell" data-shell data-mode="game">
+    <!-- Persistent Minimalist Top HUD Bar -->
+    <header class="hud-top">
+      <div class="hud-brand">
+        <button type="button" class="brand-home" data-brand-home title="Return to start">
+          <span class="brand-pip" aria-hidden="true"></span>
+          <span>alechoey.dev</span>
+        </button>
+        <span class="hud-clock" title="Current time in New York">
+          <span class="hud-clock-city">NYC</span>
+          <time data-nyc-clock>--:--</time>
+        </span>
+      </div>
+
+      <nav class="biome-nav hud-game-only" aria-label="Jump to biome">
+        {BIOMES.map((b, i) => (
+          <button
+            type="button"
+            class="biome-btn"
+            data-warp={b.id}
+            data-active={i === 0 ? "true" : "false"}
+          >
+            <span class="biome-btn-code">{b.code}</span>
+            <span>{b.label}</span>
+          </button>
+        ))}
+      </nav>
+
+      <div class="hud-tools">
+        <button
+          type="button"
+          class="hud-pill hud-game-only"
+          data-bark-btn
+          title="Make corgi bark (B)"
+        >
+          <span>Woof</span>
+          <kbd class="hud-keycap" aria-hidden="true">B</kbd>
+        </button>
+
+        <button
+          type="button"
+          class="hud-pill hud-game-only"
+          data-sfx-btn
+          aria-pressed="false"
+          title="Toggle retro sound effects"
+        >
+          <span class="sfx-dot" aria-hidden="true"></span>
+          <span data-sfx-label>SFX</span>
+        </button>
+
+        <button
+          type="button"
+          class="hud-pill hud-mode-btn"
+          data-mode-btn
+          aria-pressed="false"
+        >
+          Plain view
+        </button>
+      </div>
+    </header>
+
+    <!-- Compact Mobile Biome Strip -->
+    <nav class="mobile-biome-strip hud-game-only" aria-label="Jump to biome (mobile)">
+      {BIOMES.map((b, i) => (
+        <button
+          type="button"
+          class="biome-btn"
+          data-warp={b.id}
+          data-active={i === 0 ? "true" : "false"}
+        >
+          <span class="biome-btn-code">{b.code}</span>
+          <span>{b.label}</span>
+        </button>
+      ))}
+    </nav>
+
+    <!-- Interactive Pixel Platformer Layer -->
+    <div class="game-layer">
+      <canvas
+        class="game-canvas"
+        data-game-canvas
+        aria-label="Interactive pixel-art platformer portfolio for Alec Hoey. Use arrow keys or WASD and Space to explore biomes, or switch to Plain view."
+      ></canvas>
+
+      <!-- Floating Editorial Context Card -->
+      <ContextCard initial={initial} />
+
+      <!-- Bottom Controls & World Progress Minimap -->
+      <div class="hud-bottom">
+        <div class="key-hints" aria-hidden="true">
+          <span><kbd>←</kbd><kbd>→</kbd> Run</span>
+          <span><kbd>Space</kbd> Jump ×2</span>
+          <span><kbd>B</kbd> Bark</span>
+        </div>
+
+        <div class="touch-pad" aria-label="Touch movement controls">
+          <button type="button" class="touch-btn" data-touch="left" aria-label="Move left">◀</button>
+          <button type="button" class="touch-btn" data-touch="right" aria-label="Move right">▶</button>
+        </div>
+
+        <div class="world-track" aria-label="World progress">
+          <span class="track-biome" data-track-biome>{BIOMES[0]!.label}</span>
+          <div class="track-rail" aria-hidden="true">
+            <div class="track-rail-bg">
+              <div class="track-fill" data-track-fill></div>
+              {LANDMARKS.map((lm, idx) => (
+                <span
+                  class="track-landmark-dot"
+                  data-track-dot={lm.id}
+                  data-discovered={idx === 0 ? "true" : "false"}
+                  style={`left: ${((lm.x / worldEnd) * 100).toFixed(1)}%`}
+                ></span>
+              ))}
+              <div class="track-thumb" data-track-thumb></div>
+            </div>
+          </div>
+          <span class="track-pct" data-track-pct>0%</span>
+        </div>
+
+        <div class="touch-pad">
+          <button type="button" class="touch-btn jump" data-touch="jump" aria-label="Jump">JUMP</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Publish-worthy Plain Editorial Portfolio -->
+    <PlainPortfolio />
+
+    <noscript>
+      <style>
+        .world-shell[data-mode="game"] .game-layer { display: none; }
+        .world-shell[data-mode="game"] .plain-layer { display: block; }
+        .world-shell[data-mode="game"] .hud-game-only { display: none; }
+      </style>
+    </noscript>
+  </div>
+</Base>
+
+<script>
+  import { LANDMARKS, type BiomeId, type LandmarkData } from "../data/site";
+  import { PlatformerEngine } from "../game/engine";
+
+  type ExtendedEngine = PlatformerEngine & {
+    warpToLandmark?: (id: string) => void;
+  };
+
+  const shell = document.querySelector<HTMLElement>("[data-shell]");
+  const canvas = document.querySelector<HTMLCanvasElement>("[data-game-canvas]");
+  const card = document.querySelector<HTMLElement>("[data-context-card]");
+  const swapWrap = document.querySelector<HTMLElement>("[data-ctx-swap]");
+  const toggleBtn = document.querySelector<HTMLButtonElement>("[data-ctx-toggle]");
+  const toggleIcon = document.querySelector<HTMLElement>("[data-ctx-toggle-icon]");
+  const kicker = document.querySelector<HTMLElement>("[data-ctx-kicker]");
+  const collapsedTitle = document.querySelector<HTMLElement>("[data-ctx-collapsed-title]");
+  const found = document.querySelector<HTMLElement>("[data-ctx-found]");
+  const title = document.querySelector<HTMLElement>("[data-ctx-title]");
+  const sub = document.querySelector<HTMLElement>("[data-ctx-sub]");
+  const body = document.querySelector<HTMLElement>("[data-ctx-body]");
+  const tagsEl = document.querySelector<HTMLElement>("[data-ctx-tags]");
+  const actionsEl = document.querySelector<HTMLElement>("[data-ctx-actions]");
+  const counterEl = document.querySelector<HTMLElement>("[data-ctx-counter]");
+
+  const trackBiome = document.querySelector<HTMLElement>("[data-track-biome]");
+  const trackFill = document.querySelector<HTMLElement>("[data-track-fill]");
+  const trackThumb = document.querySelector<HTMLElement>("[data-track-thumb]");
+  const trackPct = document.querySelector<HTMLElement>("[data-track-pct]");
+
+  const warpBtns = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-warp]"));
+  const pipBtns = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-landmark-pip]"));
+  const trackDots = Array.from(document.querySelectorAll<HTMLElement>("[data-track-dot]"));
+  const stepBtns = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-step]"));
+  const clockEls = Array.from(document.querySelectorAll<HTMLElement>("[data-nyc-clock]"));
+  const enterGameBtns = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-enter-game]"));
+
+  const brandHome = document.querySelector<HTMLButtonElement>("[data-brand-home]");
+  const modeBtn = document.querySelector<HTMLButtonElement>("[data-mode-btn]");
+  const sfxBtn = document.querySelector<HTMLButtonElement>("[data-sfx-btn]");
+  const barkBtn = document.querySelector<HTMLButtonElement>("[data-bark-btn]");
+
+  const totalLandmarks = LANDMARKS.length;
+  const totalPad = String(totalLandmarks).padStart(2, "0");
+  const discoveredIds = new Set<string>([LANDMARKS[0]!.id]);
+
+  let currentLandmarkIdx = 0;
+  let lastRenderedLandmarkId = LANDMARKS[0]!.id;
+  let lastEngineLandmarkId: string | null = LANDMARKS[0]!.id;
+  let engineRef: ExtendedEngine | null = null;
+
+  // Live NYC (America/New_York) clock
+  const nycFormatter = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
+
+  function updateClock() {
+    const formatted = nycFormatter.format(new Date());
+    for (const el of clockEls) {
+      el.textContent = el.classList.contains("plain-clock") ? `NYC ${formatted}` : formatted;
+    }
+  }
+  updateClock();
+  window.setInterval(updateClock, 15_000);
+
+  // Mode helper
+  function setMode(mode: "game" | "plain") {
+    if (!shell) return;
+    shell.dataset.mode = mode;
+    if (modeBtn) {
+      modeBtn.setAttribute("aria-pressed", mode === "plain" ? "true" : "false");
+      modeBtn.textContent = mode === "plain" ? "Play pixel world →" : "Plain view";
+    }
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
+
+  // Respect ?view=plain or #plain deep link
+  if (
+    new URLSearchParams(window.location.search).get("view") === "plain" ||
+    window.location.hash === "#plain"
+  ) {
+    setMode("plain");
+  }
+
+  // Collapse / Expand context card
+  function setCardCollapsed(collapsed: boolean) {
+    if (!card || !toggleBtn || !toggleIcon) return;
+    card.dataset.collapsed = collapsed ? "true" : "false";
+    toggleBtn.setAttribute("aria-expanded", collapsed ? "false" : "true");
+    toggleBtn.setAttribute("aria-label", collapsed ? "Expand landmark card" : "Collapse landmark card");
+    toggleBtn.title = collapsed ? "Expand card" : "Collapse card";
+    toggleIcon.textContent = collapsed ? "+" : "–";
+  }
+
+  toggleBtn?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const isCollapsed = card?.dataset.collapsed === "true";
+    setCardCollapsed(!isCollapsed);
+  });
+
+  // Clicking the compact pill when collapsed expands it
+  card?.addEventListener("click", () => {
+    if (card.dataset.collapsed === "true") {
+      setCardCollapsed(false);
+    }
+  });
+
+  // Render a landmark into the floating context card with gentle swap animation
+  function renderLandmark(lm: LandmarkData, animate = true) {
+    const idx = LANDMARKS.findIndex((item) => item.id === lm.id);
+    if (idx >= 0) currentLandmarkIdx = idx;
+    discoveredIds.add(lm.id);
+
+    const changed = lm.id !== lastRenderedLandmarkId;
+    lastRenderedLandmarkId = lm.id;
+
+    if (kicker) kicker.textContent = lm.kicker;
+    if (collapsedTitle) collapsedTitle.textContent = lm.title;
+    if (title) title.textContent = lm.title;
+    if (sub) sub.textContent = lm.subtitle;
+    if (body) body.textContent = lm.body;
+
+    if (counterEl && idx >= 0) {
+      counterEl.textContent = `${String(idx + 1).padStart(2, "0")} / ${totalPad}`;
+    }
+
+    for (const pip of pipBtns) {
+      const pipId = pip.dataset.landmarkPip ?? "";
+      const isActive = pipId === lm.id;
+      pip.dataset.active = isActive ? "true" : "false";
+      if (isActive) {
+        pip.setAttribute("aria-current", "step");
+      } else {
+        pip.removeAttribute("aria-current");
+      }
+      if (discoveredIds.has(pipId)) {
+        pip.dataset.discovered = "true";
+      }
+    }
+
+    for (const dot of trackDots) {
+      const dotId = dot.dataset.trackDot ?? "";
+      if (discoveredIds.has(dotId)) {
+        dot.dataset.discovered = "true";
+      }
+    }
+
+    if (tagsEl) {
+      tagsEl.replaceChildren(
+        ...lm.tags.map((t) => {
+          const span = document.createElement("span");
+          span.className = "ctx-tag";
+          span.textContent = t;
+          return span;
+        }),
+      );
+    }
+
+    if (actionsEl) {
+      const nodes: HTMLElement[] = [];
+      if (lm.copyEmail) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "ctx-link";
+        btn.textContent = `Copy ${lm.copyEmail}`;
+        btn.addEventListener("click", async () => {
+          try {
+            await navigator.clipboard.writeText(lm.copyEmail!);
+          } catch {}
+          btn.textContent = "Copied ✓";
+          window.setTimeout(() => {
+            btn.textContent = `Copy ${lm.copyEmail}`;
+          }, 1500);
+        });
+        nodes.push(btn);
+      }
+      if (lm.url) {
+        const a = document.createElement("a");
+        a.className = "ctx-link";
+        a.href = lm.url;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.textContent = `${lm.urlLabel ?? lm.url} ↗`;
+        nodes.push(a);
+      }
+      actionsEl.replaceChildren(...nodes);
+    }
+
+    if (animate && changed && swapWrap) {
+      swapWrap.classList.remove("is-swapping");
+      // Trigger reflow so the CSS animation replays cleanly
+      void swapWrap.offsetWidth;
+      swapWrap.classList.add("is-swapping");
+    }
+  }
+
+  // Navigate to a specific landmark via optional warpToLandmark or fallback to warpToBiome
+  function jumpToLandmark(idx: number) {
+    const wrapped = (idx + totalLandmarks) % totalLandmarks;
+    const lm = LANDMARKS[wrapped];
+    if (!lm) return;
+
+    if (shell?.dataset.mode === "plain") {
+      setMode("game");
+    }
+
+    if (engineRef) {
+      if (typeof engineRef.warpToLandmark === "function") {
+        engineRef.warpToLandmark(lm.id);
+      } else {
+        engineRef.warpToBiome(lm.biome);
+      }
+    }
+
+    // Ensure the requested landmark is immediately shown even if fallback warpToBiome landed at biome spawn
+    renderLandmark(lm, true);
+    if (found) {
+      found.textContent = `${discoveredIds.size}/${totalLandmarks}`;
+    }
+  }
+
+  // Initialize pixel platformer engine
+  if (canvas) {
+    const engine: ExtendedEngine = new PlatformerEngine(canvas, {
+      onStateChange: ({ biome, landmark, discoveredCount, totalLandmarks: total, progress }) => {
+        document.documentElement.style.setProperty("--accent", biome.accent);
+
+        const pct = Math.max(0, Math.min(100, Math.round(progress * 100)));
+        const visualPct = Math.max(2, pct);
+        if (trackBiome) trackBiome.textContent = biome.label;
+        if (trackFill) trackFill.style.width = `${visualPct}%`;
+        if (trackThumb) trackThumb.style.left = `${visualPct}%`;
+        if (trackPct) trackPct.textContent = `${pct}%`;
+
+        for (const btn of warpBtns) {
+          btn.dataset.active = btn.dataset.warp === biome.id ? "true" : "false";
+        }
+
+        if (landmark) {
+          discoveredIds.add(landmark.id);
+          if (landmark.id !== lastEngineLandmarkId) {
+            lastEngineLandmarkId = landmark.id;
+            renderLandmark(landmark, true);
+          }
+        } else {
+          lastEngineLandmarkId = null;
+        }
+
+        const count = Math.max(discoveredCount, discoveredIds.size);
+        if (found) found.textContent = `${count}/${total}`;
+      },
+    });
+
+    engineRef = engine;
+    engine.start();
+
+    warpBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.warp as BiomeId | undefined;
+        if (!id) return;
+        if (shell?.dataset.mode === "plain") {
+          setMode("game");
+        }
+        engine.warpToBiome(id);
+        const firstInBiome = LANDMARKS.find((l) => l.biome === id);
+        if (firstInBiome) {
+          renderLandmark(firstInBiome, true);
+        }
+      });
+    });
+
+    barkBtn?.addEventListener("click", () => engine.bark());
+
+    sfxBtn?.addEventListener("click", () => {
+      engine.sfx.enabled = !engine.sfx.enabled;
+      sfxBtn.setAttribute("aria-pressed", engine.sfx.enabled ? "true" : "false");
+      if (engine.sfx.enabled) engine.sfx.discover();
+    });
+
+    // Mobile touch buttons
+    document.querySelectorAll<HTMLButtonElement>("[data-touch]").forEach((btn) => {
+      const kind = btn.dataset.touch;
+      if (kind === "left" || kind === "right") {
+        const down = (e: Event) => {
+          e.preventDefault();
+          engine.setTouch(kind, true);
+        };
+        const up = () => engine.setTouch(kind, false);
+        btn.addEventListener("pointerdown", down);
+        btn.addEventListener("pointerup", up);
+        btn.addEventListener("pointerleave", up);
+        btn.addEventListener("pointercancel", up);
+      } else if (kind === "jump") {
+        btn.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          engine.triggerJump();
+        });
+        btn.addEventListener("pointerup", () => engine.releaseJump());
+        btn.addEventListener("pointercancel", () => engine.releaseJump());
+      }
+    });
+  }
+
+  // Stepper & Pip controls inside ContextCard
+  stepBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const delta = btn.dataset.step === "prev" ? -1 : 1;
+      jumpToLandmark(currentLandmarkIdx + delta);
+    });
+  });
+
+  pipBtns.forEach((pip) => {
+    pip.addEventListener("click", () => {
+      const idx = Number(pip.dataset.landmarkIndex);
+      if (!Number.isNaN(idx)) {
+        jumpToLandmark(idx);
+      }
+    });
+  });
+
+  // Brand click: return to start (or scroll to top in plain view)
+  brandHome?.addEventListener("click", () => {
+    if (shell?.dataset.mode === "plain") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } else {
+      jumpToLandmark(0);
+    }
+  });
+
+  // Plain view / Game mode toggle
+  modeBtn?.addEventListener("click", () => {
+    if (!shell) return;
+    setMode(shell.dataset.mode === "plain" ? "game" : "plain");
+  });
+
+  enterGameBtns.forEach((btn) => {
+    btn.addEventListener("click", () => setMode("game"));
+  });
+
+  // One-click email copy in Plain View
+  document.querySelectorAll<HTMLButtonElement>("[data-plain-copy]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const email = btn.dataset.plainCopy;
+      if (!email) return;
+      try {
+        await navigator.clipboard.writeText(email);
+      } catch {}
+      const statusEl = btn.querySelector<HTMLElement>("[data-copy-status]");
+      if (statusEl) {
+        const prev = statusEl.textContent;
+        statusEl.textContent = "Copied ✓";
+        window.setTimeout(() => {
+          statusEl.textContent = prev ?? "Copy";
+        }, 1600);
+      }
+    });
+  });
+</script>

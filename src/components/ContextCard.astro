@@ -1,0 +1,95 @@
+---
+import { LANDMARKS, type LandmarkData } from "../data/site";
+
+export interface Props {
+  initial: LandmarkData;
+}
+
+const { initial } = Astro.props;
+const total = LANDMARKS.length;
+const totalStr = String(total).padStart(2, "0");
+---
+
+<aside class="context-dock" aria-live="polite" aria-label="Landmark details">
+  <article class="context-card" data-context-card data-collapsed="false">
+    <!-- Top meta bar (always visible, doubles as collapsed pill) -->
+    <div class="context-header">
+      <div class="context-meta-left">
+        <span class="context-accent-dot" aria-hidden="true"></span>
+        <span class="context-kicker" data-ctx-kicker>{initial.kicker}</span>
+        <span class="context-collapsed-title" data-ctx-collapsed-title>{initial.title}</span>
+      </div>
+
+      <div class="context-meta-right">
+        <span class="context-found" data-ctx-found>1/{total}</span>
+        <button
+          type="button"
+          class="context-toggle"
+          data-ctx-toggle
+          aria-expanded="true"
+          aria-label="Collapse landmark card"
+          title="Collapse card"
+        >
+          <span data-ctx-toggle-icon aria-hidden="true">–</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Collapsible editorial body -->
+    <div class="context-collapsible" data-ctx-collapsible>
+      <div class="context-body-wrap" data-ctx-swap>
+        <h1 class="context-title" data-ctx-title>{initial.title}</h1>
+        <p class="context-sub" data-ctx-sub>{initial.subtitle}</p>
+        <p class="context-body" data-ctx-body>{initial.body}</p>
+
+        <div class="context-foot">
+          <div class="context-tags" data-ctx-tags>
+            {initial.tags.map((t) => <span class="ctx-tag">{t}</span>)}
+          </div>
+          <div class="context-actions" data-ctx-actions></div>
+        </div>
+      </div>
+
+      <!-- Landmark progress pips + Prev / Next micro-stepper -->
+      <div class="context-stepper" aria-label="Landmark navigation">
+        <div class="context-pips" role="group" aria-label="Jump to landmark">
+          {LANDMARKS.map((lm, idx) => (
+            <button
+              type="button"
+              class="ctx-pip"
+              data-landmark-pip={lm.id}
+              data-landmark-index={idx}
+              data-active={idx === 0 ? "true" : "false"}
+              data-discovered={idx === 0 ? "true" : "false"}
+              aria-current={idx === 0 ? "step" : undefined}
+              aria-label={`Landmark ${idx + 1}: ${lm.title}`}
+              title={`${String(idx + 1).padStart(2, "0")} · ${lm.title}`}
+            ></button>
+          ))}
+        </div>
+
+        <div class="stepper-controls">
+          <span class="stepper-counter" data-ctx-counter>01 / {totalStr}</span>
+          <button
+            type="button"
+            class="stepper-btn"
+            data-step="prev"
+            aria-label="Previous landmark"
+            title="Previous landmark"
+          >
+            ‹
+          </button>
+          <button
+            type="button"
+            class="stepper-btn"
+            data-step="next"
+            aria-label="Next landmark"
+            title="Next landmark"
+          >
+            ›
+          </button>
+        </div>
+      </div>
+    </div>
+  </article>
+</aside>

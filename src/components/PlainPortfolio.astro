@@ -1,0 +1,253 @@
+---
+import { COMPANIES_PLAIN, LANDMARKS, PROFILE, PROJECTS_PLAIN } from "../data/site";
+
+const contactLandmark = LANDMARKS.find((l) => l.id === "contact");
+const companyCount = String(COMPANIES_PLAIN.length).padStart(2, "0");
+const projectCount = String(PROJECTS_PLAIN.length).padStart(2, "0");
+
+function splitSubtitle(subtitle: string): { primary: string; secondary?: string } {
+  const parts = subtitle.split(" · ");
+  if (parts.length <= 1) return { primary: subtitle };
+  return {
+    primary: parts[0]!,
+    secondary: parts.slice(1).join(" · "),
+  };
+}
+---
+
+<main class="plain-layer" aria-label="Plain editorial portfolio">
+  <div class="plain-container">
+    <!-- Editorial Hero -->
+    <header class="plain-hero">
+      <div class="plain-eyebrow-row">
+        <span class="plain-location-pill">
+          <span class="plain-live-dot" aria-hidden="true"></span>
+          <span>{PROFILE.location}</span>
+          <span class="plain-sep" aria-hidden="true">·</span>
+          <time class="plain-clock" data-nyc-clock>NYC --:--</time>
+        </span>
+
+        <button type="button" class="plain-play-cta" data-enter-game>
+          <span>Play the pixel world</span>
+          <span class="cta-arrow" aria-hidden="true">→</span>
+        </button>
+      </div>
+
+      <h1 class="plain-heading">Hi, I’m {PROFILE.name}.</h1>
+      <p class="plain-bio">{PROFILE.bio}</p>
+
+      <div class="plain-quick-links">
+        <button
+          type="button"
+          class="plain-chip plain-chip--email"
+          data-plain-copy={PROFILE.email}
+          aria-label={`Copy email address ${PROFILE.email}`}
+        >
+          <span class="chip-label">{PROFILE.email}</span>
+          <span class="chip-action" data-copy-status>Copy</span>
+        </button>
+
+        <a
+          class="plain-chip"
+          href={PROFILE.github}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <span>GitHub</span>
+          <span class="chip-arrow" aria-hidden="true">↗</span>
+        </a>
+
+        <a
+          class="plain-chip"
+          href="https://pintboard.alechoey.dev"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <span>Pintboard</span>
+          <span class="chip-arrow" aria-hidden="true">↗</span>
+        </a>
+      </div>
+    </header>
+
+    <!-- 01 / Company History -->
+    <section class="plain-section" aria-labelledby="plain-career-heading">
+      <div class="plain-section-head">
+        <h2 id="plain-career-heading">01 / Company History</h2>
+        <span class="plain-section-count">{companyCount}</span>
+      </div>
+
+      <ul class="plain-table">
+        {COMPANIES_PLAIN.map((company) => {
+          const isPresent = company.kicker.includes("PRESENT");
+          const { primary: role, secondary: place } = splitSubtitle(company.subtitle);
+          return (
+            <li class="plain-entry">
+              <div class="plain-entry-col-left">
+                <div class="plain-entry-name-row">
+                  {company.url ? (
+                    <a
+                      class="plain-entry-link"
+                      href={company.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <span>{company.title}</span>
+                      <span class="entry-arrow" aria-hidden="true">↗</span>
+                    </a>
+                  ) : (
+                    <span class="plain-entry-name">{company.title}</span>
+                  )}
+                  {isPresent && <span class="plain-status-badge">Now</span>}
+                </div>
+                {place && <span class="plain-entry-meta">{place}</span>}
+              </div>
+
+              <div class="plain-entry-col-right">
+                <div class="plain-entry-role">{role}</div>
+                <p class="plain-entry-body">{company.body}</p>
+                <div class="plain-entry-tags">
+                  {company.tags.map((tag) => (
+                    <span class="plain-tag">{tag}</span>
+                  ))}
+                </div>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+
+    <!-- 02 / Projects -->
+    <section class="plain-section" aria-labelledby="plain-projects-heading">
+      <div class="plain-section-head">
+        <h2 id="plain-projects-heading">02 / Projects</h2>
+        <span class="plain-section-count">{projectCount}</span>
+      </div>
+
+      <ul class="plain-table">
+        {PROJECTS_PLAIN.map((project) => {
+          const badge = project.kicker.split(" · ")[1];
+          return (
+            <li class="plain-entry">
+              <div class="plain-entry-col-left">
+                <div class="plain-entry-name-row">
+                  {project.url ? (
+                    <a
+                      class="plain-entry-link"
+                      href={project.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <span>{project.title}</span>
+                      <span class="entry-arrow" aria-hidden="true">↗</span>
+                    </a>
+                  ) : (
+                    <span class="plain-entry-name">{project.title}</span>
+                  )}
+                  {badge && (
+                    <span class={`plain-status-badge ${badge === "LIVE" ? "is-live" : ""}`}>
+                      {badge}
+                    </span>
+                  )}
+                </div>
+                {project.url && (
+                  <a
+                    class="plain-entry-meta plain-entry-meta--link"
+                    href={project.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {project.urlLabel ?? project.url} ↗
+                  </a>
+                )}
+              </div>
+
+              <div class="plain-entry-col-right">
+                <div class="plain-entry-role">{project.subtitle}</div>
+                <p class="plain-entry-body">{project.body}</p>
+                <div class="plain-entry-tags">
+                  {project.tags.map((tag) => (
+                    <span class="plain-tag">{tag}</span>
+                  ))}
+                </div>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+
+    <!-- 03 / Contact -->
+    <section class="plain-section" aria-labelledby="plain-contact-heading">
+      <div class="plain-section-head">
+        <h2 id="plain-contact-heading">03 / Contact</h2>
+        <span class="plain-section-count">NYC</span>
+      </div>
+
+      {contactLandmark && (
+        <p class="plain-contact-note">{contactLandmark.body}</p>
+      )}
+
+      <ul class="plain-table plain-table--compact">
+        <li class="plain-entry plain-entry--compact">
+          <div class="plain-entry-col-left">
+            <span class="plain-entry-meta-label">Email</span>
+          </div>
+          <div class="plain-entry-col-right plain-contact-row">
+            <a class="plain-contact-value" href={`mailto:${PROFILE.email}`}>
+              {PROFILE.email}
+            </a>
+            <button
+              type="button"
+              class="plain-copy-btn"
+              data-plain-copy={PROFILE.email}
+            >
+              <span data-copy-status>Copy email</span>
+            </button>
+          </div>
+        </li>
+
+        <li class="plain-entry plain-entry--compact">
+          <div class="plain-entry-col-left">
+            <span class="plain-entry-meta-label">GitHub</span>
+          </div>
+          <div class="plain-entry-col-right plain-contact-row">
+            <a
+              class="plain-contact-value plain-entry-link"
+              href={PROFILE.github}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span>github.com/{PROFILE.githubHandle}</span>
+              <span class="entry-arrow" aria-hidden="true">↗</span>
+            </a>
+          </div>
+        </li>
+
+        <li class="plain-entry plain-entry--compact">
+          <div class="plain-entry-col-left">
+            <span class="plain-entry-meta-label">Location</span>
+          </div>
+          <div class="plain-entry-col-right plain-contact-row">
+            <span class="plain-contact-value">{PROFILE.location}</span>
+            <span class="plain-entry-meta" data-nyc-clock>NYC --:--</span>
+          </div>
+        </li>
+      </ul>
+    </section>
+
+    <!-- Editorial Footer with Return-to-Game CTA -->
+    <footer class="plain-footer">
+      <div class="plain-footer-copy">
+        <span class="plain-footer-brand">alechoey.dev</span>
+        <span class="plain-sep" aria-hidden="true">·</span>
+        <span>Built with Astro & a brindle Cardigan corgi.</span>
+      </div>
+
+      <button type="button" class="plain-play-cta" data-enter-game>
+        <span>Play the pixel world</span>
+        <span class="cta-arrow" aria-hidden="true">→</span>
+      </button>
+    </footer>
+  </div>
+</main>

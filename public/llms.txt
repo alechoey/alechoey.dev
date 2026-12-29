@@ -1,0 +1,18 @@
+# Alec Hoey
+
+> Startup addict and technologist based in Brooklyn, NY — Co-founder & CTO at Komodo.
+
+## Company History
+- Komodo (https://komodo.insure): Co-founder & CTO — commercial insurance platform and AI-assisted underwriting workflows.
+- Mutiny (https://www.mutinyhq.com): Staff Software Engineer — AI-powered B2B web personalization and GTM platform.
+- Swiftype: Software Engineer — site and enterprise search (acquired by Elastic).
+- BrightRoll: Software Engineer — programmatic video advertising infrastructure (acquired by Yahoo).
+
+## Projects
+- Pintboard (https://pintboard.alechoey.dev): Private beer journal for web, iOS, and Android. Prints a unique two-plate beermat for every beer and works offline in pub cellars.
+- Lotbook: Voice-first iPhone app for wristwatch specialists at auction houses.
+
+## Contact
+- Website: https://alechoey.dev
+- Email: alec@alechoey.dev
+- GitHub: https://github.com/alechoey
