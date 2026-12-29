@@ -49,11 +49,6 @@ interface Particle {
   kind?: "dot" | "heart";
 }
 
-interface ScarfNode {
-  x: number;
-  y: number;
-}
-
 interface Crumb {
   x: number;
   y: number;
@@ -108,11 +103,8 @@ export class PlatformerEngine {
   private blinkTimer = 2.6;
   private blinkDuration = 0;
 
-  // Dynamic trailing terracotta scarf nodes (world space)
-  private scarf: ScarfNode[] = [];
-
-  // Brindle Cardigan Corgi companion state (top-left of 18x12 sprite)
-  private cx = 62;
+  // Brindle Cardigan Corgi companion state (top-left of 28x16 sprite)
+  private cx = 54;
   private cy = GROUND_Y - CORGI_H;
   private cvx = 0;
   private cvy = 0;
@@ -154,7 +146,6 @@ export class PlatformerEngine {
     this.ctx = ctx;
     this.callbacks = callbacks;
 
-    this.resetScarf();
     this.onResizeBound = () => this.resize();
     this.onKeyDownBound = (e) => this.handleKeyDown(e);
     this.onKeyUpBound = (e) => this.handleKeyUp(e);
@@ -199,13 +190,12 @@ export class PlatformerEngine {
     this.vy = 0;
     this.facingLeft = false;
     this.onGround = false;
-    this.cx = Math.max(10, this.px - 26);
+    this.cx = Math.max(8, this.px - 34);
     this.cy = this.py + (PLAYER_H - CORGI_H);
     this.cvx = 0;
     this.cvy = 0;
     this.cIdleTimer = 0;
     this.crumbs = [];
-    this.resetScarf();
     this.spawnBurst(this.px + PLAYER_W / 2, this.py + PLAYER_H / 2, biome.accent, 14);
     this.sfx.discover();
     this.checkLandmarks();
@@ -225,14 +215,13 @@ export class PlatformerEngine {
     this.vy = 0;
     this.facingLeft = false;
     this.onGround = true;
-    this.cx = Math.max(8, this.px - 24);
+    this.cx = Math.max(8, this.px - 32);
     this.cy = floorY - CORGI_H;
     this.cvx = 0;
     this.cvy = 0;
     this.cOnGround = true;
     this.cIdleTimer = 0;
     this.crumbs = [];
-    this.resetScarf();
 
     if (!this.discovered.has(lm.id)) {
       this.discovered.add(lm.id);
@@ -267,17 +256,6 @@ export class PlatformerEngine {
 
   releaseJump(): void {
     if (this.vy < -75) this.vy *= 0.55;
-  }
-
-  private resetScarf(): void {
-    const ax = this.px + (this.facingLeft ? 8 : 3);
-    const ay = this.py + 7;
-    this.scarf = [
-      { x: ax, y: ay },
-      { x: ax - 2, y: ay + 1 },
-      { x: ax - 4, y: ay + 2 },
-      { x: ax - 6, y: ay + 3 },
-    ];
   }
 
   private resize(): void {
@@ -456,9 +434,6 @@ export class PlatformerEngine {
       this.onGround = true;
     }
 
-    // Update trailing terracotta scarf physics
-    this.updateScarf(dt);
-
     // Drop breadcrumbs for the brindle Cardigan Corgi
     const last = this.crumbs[this.crumbs.length - 1];
     if (!last || Math.hypot(this.px - last.x, this.py - last.y) > 8) {
@@ -523,39 +498,14 @@ export class PlatformerEngine {
     this.checkLandmarks();
   }
 
-  private updateScarf(dt: number): void {
-    const anchorX = this.px + (this.facingLeft ? 8 : 3);
-    const anchorY = this.py + 7 + (this.landSquashTimer > 0 ? 1 : 0);
-    if (this.scarf.length === 0) {
-      this.resetScarf();
-      return;
-    }
-    this.scarf[0]!.x = anchorX;
-    this.scarf[0]!.y = anchorY;
-
-    const trailDir = this.facingLeft ? 1 : -1;
-    const windX = trailDir * (Math.abs(this.vx) > 15 ? 2.4 : 1.4) + Math.sin(this.elapsed * 5.2) * 0.6;
-    const windY = !this.onGround && this.vy > 20 ? -1.4 : 0.45 + Math.cos(this.elapsed * 4.1) * 0.35;
-
-    for (let i = 1; i < this.scarf.length; i++) {
-      const prev = this.scarf[i - 1]!;
-      const curr = this.scarf[i]!;
-      const tx = prev.x + windX;
-      const ty = prev.y + windY;
-      const follow = Math.min(1, dt * (20 - i * 2));
-      curr.x += (tx - curr.x) * follow;
-      curr.y += (ty - curr.y) * follow;
-    }
-  }
-
   private updateCorgi(dt: number): void {
     this.cBarkTimer = Math.max(0, this.cBarkTimer - dt);
 
     const nearCampfire =
       Math.hypot(this.px + PLAYER_W / 2 - CAMPFIRE_X, this.py + PLAYER_H - CAMPFIRE_Y) < 70;
 
-    // Target spot ~22px behind Alec, or cozily beside the campfire when near it!
-    const followOffset = this.facingLeft ? 20 : -26;
+    // Target spot ~32px behind Alec, or cozily beside the campfire when near it!
+    const followOffset = this.facingLeft ? 22 : -34;
     const targetX = Math.max(8, Math.min(WORLD_WIDTH - 24, this.px + followOffset));
     const dx = targetX - this.cx;
     const dy = this.py + (PLAYER_H - CORGI_H) - this.cy;
@@ -807,27 +757,24 @@ export class PlatformerEngine {
     // Soft ground contact shadow under corgi
     if (this.cOnGround) {
       ctx.fillStyle = "rgba(10, 10, 18, 0.32)";
-      ctx.fillRect(Math.round(corgiScreenX + 3), Math.round(this.cy + CORGI_H - 1), 12, 2);
+      ctx.fillRect(Math.round(corgiScreenX + 5), Math.round(this.cy + CORGI_H - 1), 17, 2);
     }
     drawSprite(ctx, CORGI_FRAMES[corgiFrame], CORGI_PALETTE, corgiScreenX, this.cy, this.cFacingLeft);
 
     // Crisp pixel "WOOF!" speech bubble above corgi when barking!
     if (this.cBarkTimer > 0) {
       const pop = this.cBarkTimer > 0.72 ? 2 : this.cBarkTimer > 0.64 ? 1 : 0;
-      const bubbleX = corgiScreenX + (this.cFacingLeft ? 4 : CORGI_W - 4);
+      const bubbleX = corgiScreenX + (this.cFacingLeft ? 6 : CORGI_W - 6);
       drawWoofBubble(ctx, bubbleX, this.cy, pop);
     }
 
-    // 7. Dynamic trailing terracotta scarf behind player
-    this.drawTrailingScarf(ctx);
-
-    // 8. Minimalist Pixel Traveler (12x16) with subtle landing settle / takeoff stretch
+    // 7. Minimalist Pixel Traveler (14x22) with subtle landing settle / takeoff stretch
     const playerFrame = this.pickPlayerFrame();
     const playerScreenX = this.px - this.camX;
     const settleOffsetY = this.landSquashTimer > 0 ? 1 : this.jumpStretchTimer > 0 ? -1 : 0;
     if (this.onGround) {
       ctx.fillStyle = "rgba(10, 10, 18, 0.34)";
-      ctx.fillRect(Math.round(playerScreenX + 2), Math.round(this.py + PLAYER_H - 1), 8, 2);
+      ctx.fillRect(Math.round(playerScreenX + 2), Math.round(this.py + PLAYER_H - 1), 10, 2);
     }
     drawSprite(
       ctx,
@@ -837,19 +784,6 @@ export class PlatformerEngine {
       this.py + settleOffsetY,
       this.facingLeft,
     );
-  }
-
-  private drawTrailingScarf(ctx: CanvasRenderingContext2D): void {
-    const colors = ["#d96b43", "#f08c5c", "#d96b43", "#a34729"];
-    for (let i = 1; i < this.scarf.length; i++) {
-      const node = this.scarf[i]!;
-      const sx = Math.round(node.x - this.camX);
-      const sy = Math.round(node.y);
-      ctx.fillStyle = "#120f17";
-      ctx.fillRect(sx - 1, sy, 4, 2);
-      ctx.fillStyle = colors[i] ?? "#d96b43";
-      ctx.fillRect(sx, sy, i === this.scarf.length - 1 ? 1 : 2, 2);
-    }
   }
 
   private pickPlayerFrame(): PlayerFrameKey {

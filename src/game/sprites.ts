@@ -1,36 +1,31 @@
 /**
- * Hand-crafted indie pixel art sprites & bitmap font (1 char = 1 logical pixel).
- * - Minimalist pixel traveler (12x16): dark outline, charcoal hoodie, terracotta scarf,
- *   idle breathing + eye blink, 4-frame snappy run cycle, distinct jump/fall frames.
- * - Brindle Cardigan Welsh Corgi (18x12): large upright rounded Cardigan ears with warm
- *   tan inner ear, long low body with deep charcoal-espresso coat & warm amber-tan
- *   vertical tiger-brindle stripes, crisp white chest ruff/belly/paws/muzzle blaze,
- *   and a long fluffy fox-like tail with white tip (wag, stream, sit, jump, bark).
- * - Crisp 3x5 pixel bitmap font, "WOOF!" speech bubble, and pixel heart sprites.
+ * Hand-crafted pixel art sprite matrices (1 char = 1 logical pixel).
+ * - Minimalist pixel traveler (14x22) — crisp silhouette, blinking eyes, smooth 4-frame run, no floating scarf/leash.
+ * - Brindle Cardigan Welsh Corgi (24x14) — unmistakable big rounded upright ears, foxy snout with eye shine,
+ *   plush white chest ruff & socks, dark espresso coat with warm amber-gold brindle stripes,
+ *   and a long fluffy white-tipped Cardigan fox tail.
  */
 
 export type Palette = Record<string, string>;
 
-export const PLAYER_W = 12;
-export const PLAYER_H = 16;
+export const PLAYER_W = 14;
+export const PLAYER_H = 22;
 
 export const PLAYER_PALETTE: Palette = {
   o: "#120f17", // crisp dark outline
-  h: "#3b2922", // rich dark hair
-  H: "#593e33", // hair top highlight
-  s: "#f4cfb4", // warm skin
-  S: "#dba98a", // skin chin shadow
-  e: "#14101a", // eyes
-  c: "#323b4d", // charcoal hoodie mid
-  C: "#47536b", // hoodie highlight
-  d: "#212734", // hoodie shade
-  a: "#d96b43", // terracotta scarf main
-  A: "#f08c5c", // scarf highlight
-  r: "#a34729", // scarf fold shadow
-  p: "#3b485e", // dark denim jeans
-  P: "#263042", // jeans shade
-  b: "#f0e8d8", // cream sneakers
-  B: "#bfb4a1", // sneaker sole shade
+  h: "#3b2922", // hair base
+  H: "#5c4135", // hair highlight
+  s: "#f4cfb4", // skin
+  S: "#dba98a", // skin shadow
+  e: "#18141f", // eyes
+  c: "#2d3748", // charcoal hoodie
+  C: "#425066", // hoodie shoulder highlight
+  d: "#1e2431", // hoodie shadow
+  a: "#d97746", // warm terracotta hoodie drawstring / collar accent
+  p: "#2c384d", // dark indigo jeans
+  P: "#3f506e", // jeans highlight
+  b: "#f0eae0", // cream sneakers
+  B: "#c9bfb0", // sneaker sole
 };
 
 export type PlayerFrameKey =
@@ -44,188 +39,255 @@ export type PlayerFrameKey =
   | "jump"
   | "fall";
 
-// 12 x 16 minimalist pixel traveler (facing right)
+// 14 x 22 minimalist pixel traveler (facing right)
 export const PLAYER_FRAMES: Record<PlayerFrameKey, string[]> = {
   idle0: [
-    "....oooo....",
-    "...oHHhho...",
-    "..oHhhhhho..",
-    "..ohssssso..",
-    "..ohseseso..",
-    "..ohssSsso..",
-    "..oAaaaaAo..",
-    ".oracCCcaro.",
-    ".odcCCCCcdo.",
-    ".odcCccCcdo.",
-    "..odccccdo..",
-    "..oPppppPo..",
-    "...opp.pp...",
-    "...oPp.Pp...",
-    "...obb.bb...",
-    "...oBB.BB...",
+    "...oooooooo...",
+    "..oHHhHhhhho..",
+    "..ohhhhhhhho..",
+    "..ohssssssso..",
+    "..osssssssso..",
+    "..ossesessso..",
+    "..osssssssso..",
+    "...ooSSssSo...",
+    "...oCaaaCCo...",
+    "..oCCccccCCo..",
+    "..oCccccccdo..",
+    "..oCccccccdo..",
+    "..osccccccdo..",
+    "..oSddccdddo..",
+    "...oPPppPPo...",
+    "...oPpppppo...",
+    "...oPp..ppo...",
+    "...oPp..ppo...",
+    "...oPp..ppo...",
+    "...obb..bbo...",
+    "...oBB..BBo...",
+    "....oo..oo....",
   ],
   idle1: [
-    "............",
-    "....oooo....",
-    "...oHHhho...",
-    "..oHhhhhho..",
-    "..ohssssso..",
-    "..ohseseso..",
-    "..ohssSsso..",
-    "..oAaaaaAo..",
-    ".oracCCcaro.",
-    ".odcCCCCcdo.",
-    "..odccccdo..",
-    "..oPppppPo..",
-    "...opp.pp...",
-    "...oPp.Pp...",
-    "...obb.bb...",
-    "...oBB.BB...",
+    "..............",
+    "...oooooooo...",
+    "..oHHhHhhhho..",
+    "..ohhhhhhhho..",
+    "..ohssssssso..",
+    "..osssssssso..",
+    "..ossesessso..",
+    "..osssssssso..",
+    "...ooSSssSo...",
+    "...oCaaaCCo...",
+    "..oCCccccCCo..",
+    "..oCccccccdo..",
+    "..osccccccdo..",
+    "..oSddccdddo..",
+    "...oPPppPPo...",
+    "...oPpppppo...",
+    "...oPp..ppo...",
+    "...oPp..ppo...",
+    "...oPp..ppo...",
+    "...obb..bbo...",
+    "...oBB..BBo...",
+    "....oo..oo....",
   ],
   idleBlink: [
-    "....oooo....",
-    "...oHHhho...",
-    "..oHhhhhho..",
-    "..ohssssso..",
-    "..ohshshso..",
-    "..ohssSsso..",
-    "..oAaaaaAo..",
-    ".oracCCcaro.",
-    ".odcCCCCcdo.",
-    ".odcCccCcdo.",
-    "..odccccdo..",
-    "..oPppppPo..",
-    "...opp.pp...",
-    "...oPp.Pp...",
-    "...obb.bb...",
-    "...oBB.BB...",
+    "...oooooooo...",
+    "..oHHhHhhhho..",
+    "..ohhhhhhhho..",
+    "..ohssssssso..",
+    "..osssssssso..",
+    "..osSooSosso..",
+    "..osssssssso..",
+    "...ooSSssSo...",
+    "...oCaaaCCo...",
+    "..oCCccccCCo..",
+    "..oCccccccdo..",
+    "..oCccccccdo..",
+    "..osccccccdo..",
+    "..oSddccdddo..",
+    "...oPPppPPo...",
+    "...oPpppppo...",
+    "...oPp..ppo...",
+    "...oPp..ppo...",
+    "...oPp..ppo...",
+    "...obb..bbo...",
+    "...oBB..BBo...",
+    "....oo..oo....",
   ],
-  // 4-frame Celeste-style snappy run cycle
   run0: [
-    "....oooo....",
-    "...oHHhho...",
-    "..oHhhhhho..",
-    "..ohssssso..",
-    "..ohseseso..",
-    "..ohssSsso..",
-    "..oAaaaaAo..",
-    ".roacCCcaoo.",
-    "..odCCCCcdo.",
-    "..odcCccCdo.",
-    "...oPppppo..",
-    "..opp...ppo.",
-    ".oPp.....Ppo",
-    ".obb.....bbo",
-    ".oBB......BB",
-    "............",
+    "...oooooooo...",
+    "..oHHhHhhhho..",
+    "..ohhhhhhhho..",
+    "..ohssssssso..",
+    "..osssssssso..",
+    "..ossesessso..",
+    "..osssssssso..",
+    "...ooSSssSo...",
+    "...oCaaaCCo...",
+    "..oCCccccCCo..",
+    ".oCCccccccdso.",
+    ".oScccccccdo..",
+    "..ooddccddo...",
+    "...oPPppPPo...",
+    "..oPPp..ppPo..",
+    ".oPpp....pppo.",
+    ".obb......bbo.",
+    ".oBB......BBo.",
+    "..oo......oo..",
+    "..............",
+    "..............",
+    "..............",
   ],
   run1: [
-    "............",
-    "....oooo....",
-    "...oHHhho...",
-    "..oHhhhhho..",
-    "..ohssssso..",
-    "..ohseseso..",
-    "..ohssSsso..",
-    "..oAaaaaAo..",
-    "..oacCCcaro.",
-    "..odCCCCcdo.",
-    "...odcccdo..",
-    "...oPpppPo..",
-    "....oppPo...",
-    "....op.po...",
-    "....ob.bo...",
-    "....oB.Bo...",
+    "..............",
+    "...oooooooo...",
+    "..oHHhHhhhho..",
+    "..ohhhhhhhho..",
+    "..ohssssssso..",
+    "..osssssssso..",
+    "..ossesessso..",
+    "..osssssssso..",
+    "...ooSSssSo...",
+    "...oCaaaCCo...",
+    "..oCCccccCCo..",
+    "..oCccccccdo..",
+    "..osccccccdo..",
+    "...oddccddo...",
+    "...oPPppPPo...",
+    "....oPpppo....",
+    "....oPp.po....",
+    "....oPp.po....",
+    "....obb.bo....",
+    "....oBB.Bo....",
+    ".....oo.o.....",
+    "..............",
   ],
   run2: [
-    "....oooo....",
-    "...oHHhho...",
-    "..oHhhhhho..",
-    "..ohssssso..",
-    "..ohseseso..",
-    "..ohssSsso..",
-    "..oAaaaaAo..",
-    ".roacCCcaoo.",
-    "..odCCCCcdo.",
-    "..odcCccCdo.",
-    "...oPppppo..",
-    "...opp.ppo..",
-    "..oPp...Ppo.",
-    "..obb...bbo.",
-    "..oBB...BBo.",
-    "............",
+    "...oooooooo...",
+    "..oHHhHhhhho..",
+    "..ohhhhhhhho..",
+    "..ohssssssso..",
+    "..osssssssso..",
+    "..ossesessso..",
+    "..osssssssso..",
+    "...ooSSssSo...",
+    "...oCaaaCCo...",
+    "..oCCccccCCo..",
+    "..oCccccccdso.",
+    "..osccccccdo..",
+    "...oddccddo...",
+    "...oPPppPPo...",
+    "..oPPp..ppPo..",
+    "..oPpp...ppo..",
+    "..obb....bbo..",
+    "..oBB....BBo..",
+    "...oo.....oo..",
+    "..............",
+    "..............",
+    "..............",
   ],
   run3: [
-    "............",
-    "....oooo....",
-    "...oHHhho...",
-    "..oHhhhhho..",
-    "..ohssssso..",
-    "..ohseseso..",
-    "..ohssSsso..",
-    "..oAaaaaAo..",
-    "..oacCCcaro.",
-    "..odCCCCcdo.",
-    "...odcccdo..",
-    "...oPpppPo..",
-    "...oPpppo...",
-    "...op..po...",
-    "...ob..bo...",
-    "...oB..Bo...",
+    "..............",
+    "...oooooooo...",
+    "..oHHhHhhhho..",
+    "..ohhhhhhhho..",
+    "..ohssssssso..",
+    "..osssssssso..",
+    "..ossesessso..",
+    "..osssssssso..",
+    "...ooSSssSo...",
+    "...oCaaaCCo...",
+    "..oCCccccCCo..",
+    "..oCccccccdo..",
+    "..osccccccdo..",
+    "...oddccddo...",
+    "...oPPppPPo...",
+    "...oPppppo....",
+    "...oPp..po....",
+    "...oPp..po....",
+    "...obb..bo....",
+    "...oBB..Bo....",
+    "....oo..o.....",
+    "..............",
   ],
   jump: [
-    "....oooo....",
-    "...oHHhho...",
-    "..oHhhhhho..",
-    "..ohssssso..",
-    "..ohseseso..",
-    "..ohssSsso..",
-    "..oAaaaaAo..",
-    ".oracCCcaoo.",
-    ".odcCCCCcdo.",
-    "..odccccdo..",
-    "..oPp..pPo..",
-    ".oPp....pPo.",
-    ".obb....bbo.",
-    ".oBB....BBo.",
-    "............",
-    "............",
+    "...oooooooo...",
+    "..oHHhHhhhho..",
+    "..ohhhhhhhho..",
+    "..ohssssssso..",
+    "..osssssssso..",
+    "..ossesessso..",
+    "..osssssssso..",
+    "...ooSSssSo...",
+    "..oCCaaaCCCo..",
+    ".oSCccccccCSo.",
+    "..ooCccccdoo..",
+    "...odccccdo...",
+    "...oddccddo...",
+    "..oPPppppPPo..",
+    ".oPpp....pppo.",
+    ".obb......bbo.",
+    ".oBB......BBo.",
+    "..oo......oo..",
+    "..............",
+    "..............",
+    "..............",
+    "..............",
   ],
   fall: [
-    "....oooo....",
-    "...oHHhho...",
-    "..oHhhhhho..",
-    "..ohssssso..",
-    "..ohseseso..",
-    ".AohssSsso..",
-    "a.oAaaaaAo..",
-    ".odacCCcado.",
-    "o.odCCCCcdo.",
-    "..odcCccdo..",
-    "...oPppPo...",
-    "..opp..ppo..",
-    "..oPp..Ppo..",
-    "..obb..bbo..",
-    "..oBB..BBo..",
-    "............",
+    "...oooooooo...",
+    "..oHHhHhhhho..",
+    "..ohhhhhhhho..",
+    "..ohssssssso..",
+    "..osssssssso..",
+    "..ossesessso..",
+    "..osssssssso..",
+    "...ooSSssSo...",
+    ".oSoCaaaCCoSo.",
+    "..oCCccccCCo..",
+    "...oCccccdo...",
+    "...oCccccdo...",
+    "...oddccddo...",
+    "...oPPppPPo...",
+    "..oPPp..ppPo..",
+    "..oPp....ppo..",
+    "..oPp....ppo..",
+    "..obb....bbo..",
+    "..oBB....BBo..",
+    "...oo....oo...",
+    "..............",
+    "..............",
   ],
 };
 
-export const CORGI_W = 18;
-export const CORGI_H = 12;
+// ============================================================================
+// Brindle Cardigan Welsh Corgi — 24 x 14 pixel-art companion
+// ============================================================================
+// Anatomically faithful Cardigan traits:
+// - Broad, slightly rounded upright ears (dark outer rim + warm peach-tan interior)
+// - Expressive foxy snout with white muzzle blaze, black nose, and bright eye sparkle
+// - Plush snow-white chest bib/ruff separating head from dark coat
+// - Long, low-slung body in rich dark mahogany/espresso with clean diagonal
+//   caramel-gold tiger brindle stripes (clustered, never noisy checkerboard)
+// - Four short white-socked legs (front + shaded far-side legs)
+// - Lush, long fox-like tail with dark brindle top & snowy white underside/tip
+// ============================================================================
 
-// Brindle Cardigan Welsh Corgi palette
+export const CORGI_W = 28;
+export const CORGI_H = 16;
+
 export const CORGI_PALETTE: Palette = {
-  o: "#141012", // crisp dark outline
-  k: "#281e1b", // deep charcoal-espresso coat
-  b: "#523828", // espresso-brown brindle mid
-  t: "#b06e32", // warm amber-tan tiger-brindle stripe
-  g: "#d69249", // bright amber-tan brindle highlight
-  r: "#dfa26d", // warm tan inner ear
-  w: "#f8f3e8", // crisp white chest ruff, belly, socks, muzzle blaze, tail tip
-  u: "#dcd2c0", // warm cream shadow (belly/far-side socks/ruff depth)
-  n: "#0f0c10", // shiny dark eye & nose
-  p: "#eb7c88", // tiny pink tongue
+  o: "#110d12", // crisp dark silhouette outline
+  k: "#211917", // deep black-espresso brindle base
+  b: "#3e291f", // dark chocolate-mahogany coat
+  t: "#8f5528", // warm mahogany-tan tiger brindle streak
+  g: "#c7803c", // golden-amber brindle highlight
+  r: "#d99b70", // warm inner ear
+  R: "#f0c29e", // soft inner ear highlight
+  w: "#faf5eb", // bright white chest ruff, white socks, muzzle tip, tail plume
+  u: "#d4cab8", // warm cream shadow (far-side legs, under-ruff, belly shadow)
+  n: "#0a080c", // glossy black eye & nose
+  W: "#ffffff", // 1px eye sparkle
+  p: "#eb7c8a", // happy pink tongue
 };
 
 export type CorgiFrameKey =
@@ -239,142 +301,178 @@ export type CorgiFrameKey =
   | "jump"
   | "bark";
 
-// 18 x 12 Brindle Cardigan Welsh Corgi (facing right)
+// 28 x 16 Brindle Cardigan Welsh Corgi (facing right)
 export const CORGI_FRAMES: Record<CorgiFrameKey, string[]> = {
-  // Tail resting gracefully with crisp white tip
+  // Standing alert: long sweeping Cardigan fox tail, big rounded ears, distinct rounded dog snout & chin notch
   idle0: [
-    ".........oo...oo..",
-    "........orbo.orbo.",
-    "........oktkbktko.",
-    "........okbgtwkbo.",
-    "....ooooobktknwwwn",
-    ".wwokgkbkgkbgwwww.",
-    "wkbtktkbktkbtwwwu.",
-    ".ookbtkbktkbuuww..",
-    "...okbuuuuuuwwwo..",
-    "....okwu...okwu...",
-    "....owwu...owwu...",
-    "....oww....oww....",
+    "..............ooo....ooo....",
+    ".............obRro..obRro...",
+    ".............obrrbo.obrrbo..",
+    ".............okbrbo.okbrbo..",
+    "..............okbkooobkbko..",
+    "..............oktbbkbkbbkoo.",
+    "...............okbbWnbbkbbko",
+    "........ooooooo.oktbnnkbktno",
+    "....ooookgttbkbookbbkbbwwwo.",
+    "..oobbkkbbtgbkkbkbkbbwwooo..",
+    ".owwkbkbbttkkbbtgbkbwwwuo...",
+    "owwuokbttkbkkbbkbkkbwwwuo...",
+    ".ooo.okbkbkbbtgbkkbuwwwo....",
+    "......okbbuuuuuuuuukwwo.....",
+    "......ouowwo.....ouowwo.....",
+    ".......o.oo.......o.oo......",
   ],
-  // Tail wag mid-up
+  // Tail wag mid-lift
   idle1: [
-    ".........oo...oo..",
-    "........orbo.orbo.",
-    "........oktkbktko.",
-    ".ww.....okbgtwkbo.",
-    "wkb.ooooobktknwwwn",
-    ".oktkgkbkgkbgwwww.",
-    "..okktkbktkbtwwwu.",
-    "...oktkbktkbuuww..",
-    "...okbuuuuuuwwwo..",
-    "....okwu...okwu...",
-    "....owwu...owwu...",
-    "....oww....oww....",
+    "..............ooo....ooo....",
+    ".............obRro..obRro...",
+    ".............obrrbo.obrrbo..",
+    ".............okbrbo.okbrbo..",
+    "..............okbkooobkbko..",
+    "..ooo.........oktbbkbkbbkoo.",
+    ".owwbo.........okbbWnbbkbbko",
+    "owwubkooooooooo.oktbnnkbktno",
+    ".ooobbkgttbkbbbookbbkbbwwwo.",
+    "....okkkbbtgbkkbkbkbbwwooo..",
+    "....okbkbbttkkbbtgbkbwwwuo..",
+    "....okbttkbkkbbkbkkbwwwuo...",
+    ".....okbkbkbbtgbkkbuwwwo....",
+    "......okbbuuuuuuuuukwwo.....",
+    "......ouowwo.....ouowwo.....",
+    ".......o.oo.......o.oo......",
   ],
   // Tail wag high & happy
   idle2: [
-    ".........oo...oo..",
-    "........orbo.orbo.",
-    "..ww....oktkbktko.",
-    "..wkb...okbgtwkbo.",
-    "...okoooobktknwwwn",
-    "...okgkbkgkbgwwww.",
-    "...oktkbktkbtwwwu.",
-    "...oktkbktkbuuww..",
-    "...okbuuuuuuwwwo..",
-    "....okwu...okwu...",
-    "....owwu...owwu...",
-    "....oww....oww....",
+    "..............ooo....ooo....",
+    "..............obRro..obRro..",
+    "..ooo........obrrbo.obrrbo..",
+    ".owwbo.......okbrbo.okbrbo..",
+    ".owbbko.......okbkooobkbko..",
+    "..oobkko......oktbbkbkbbkoo.",
+    "....ookko......okbbWnbbkbbko",
+    ".....ookooooooo.oktbnnkbktno",
+    ".....obkgttbkbbbookbbkbwwwo.",
+    "....okkkbbtgbkkbkbkbbwwooo..",
+    "....okbkbbttkkbbtgbkbwwwuo..",
+    "....okbttkbkkbbkbkkbwwwuo...",
+    ".....okbkbkbbtgbkkbuwwwo....",
+    "......okbbuuuuuuuuukwwo.....",
+    "......ouowwo.....ouowwo.....",
+    ".......o.oo.......o.oo......",
   ],
-  // Running stretched: long fluffy fox tail streaming horizontally!
+  // Running stretched: long fox tail streaming horizontally, stubby white paws extended!
   run0: [
-    ".........oo...oo..",
-    "........orbo.orbo.",
-    "........oktkbktko.",
-    "........okbgtwkbo.",
-    "wwk.ooooobktknwwwn",
-    "wkbokgkbkgkbgwwww.",
-    ".oooktkbktkbtwwwu.",
-    "...okbtkbktkbuww..",
-    "..okbuuuuuuuwwwo..",
-    ".oww........oww...",
-    "oww..........oww..",
-    "..................",
+    "..............ooo....ooo....",
+    ".............obRro..obRro...",
+    ".............obrrbo.obrrbo..",
+    ".............okbrbo.okbrbo..",
+    "..............okbkooobkbko..",
+    "..............oktbbkbkbbkoo.",
+    "...............okbbWnbbkbbko",
+    ".oooo...ooooooo.oktbnnkbktno",
+    "owwwbookgttbkbbbookbbkbwwwo.",
+    "owwubkkkbbtgbkkbkbkbbwwooo..",
+    ".oooookbkbbttkkbbtgbwwwuo...",
+    ".....okbttkbkkbbkbkbuwwuo...",
+    "....okbkbuuuuuuuuuukwwwo....",
+    "...owwo...............owwo..",
+    "..owwo.................owwo.",
+    "...oo...................oo..",
   ],
-  // Running gathered: playful bounce, tail streaming
+  // Running gathered: adorable bouncy mid-stride!
   run1: [
-    "..................",
-    ".........oo...oo..",
-    "........orbo.orbo.",
-    "........oktkbktko.",
-    "........okbgtwkbo.",
-    "wwk.ooooobktknwwwn",
-    "wkbokgkbkgkbgwwww.",
-    ".oooktkbktkbtwwwu.",
-    "...okbuuuuuuwwwo..",
-    ".....okwu.okwu....",
-    ".....owwu.owwu....",
-    "......ow...ow.....",
+    "............................",
+    "..............ooo....ooo....",
+    ".............obRro..obRro...",
+    ".............obrrbo.obrrbo..",
+    ".............okbrbo.okbrbo..",
+    "..............okbkooobkbko..",
+    "..............oktbbkbkbbkoo.",
+    "..ooo..ooooooo.okbbWnbbkbbko",
+    ".owwbookgttbkbbboktbnnkbktno",
+    "owwubkkkbbtgbkkbkbkbbwwwwoo.",
+    ".oooookbkbbttkkbbtgbwwwooo..",
+    ".....okbttkbkkbbkbkbwwwuo...",
+    "......okbbuuuuuuuuuwwwo.....",
+    "........owwo...owwo.........",
+    ".........owwo.owwo..........",
+    "..........oo...oo...........",
   ],
-  // Sitting adorably beside Alec (tail resting on ground)
+  // Sitting cozily beside Alec (long fluffy Cardigan fox tail swept out behind on the ground)
   sit0: [
-    "........oo...oo...",
-    ".......orbo.orbo..",
-    ".......oktkbktko..",
-    ".......okbgtwkbo..",
-    ".......obktknwwwn.",
-    "......okgkbkwwww..",
-    ".....oktkbktwwwu..",
-    "....okbtkbtbuwww..",
-    "....oktkbtkbuwww..",
-    ".wwokbtkbuuuoww...",
-    "wkbtkbuuuuuuoww...",
-    ".ooouuuuuuuuoww...",
+    ".............ooo....ooo.....",
+    "............obRro..obRro....",
+    "............obrrbo.obrrbo...",
+    "............okbrbo.okbrbo...",
+    ".............okbkooobkbko...",
+    ".............oktbbkbkbbkoo..",
+    "..............okbbWnbbkbbko.",
+    "..............oktbnnkbktno..",
+    ".............okbbkbbwwwww...",
+    "............oktgbkbbwwooo...",
+    "...........okbbtkbkbwwwuo...",
+    "..........okbtkbkkbbwwwuo...",
+    "...oooo..okbbtgbkkbuwwwuo...",
+    ".oowwwbookkbkbkkbuuuwwwuo...",
+    "owwuubbkokbbuuuuuuuoowwo....",
+    ".ooooooo.oooooooooo..oo.....",
   ],
-  // Sitting with gentle tail tip wag
+  // Sitting with gentle tail plume lift
   sit1: [
-    "........oo...oo...",
-    ".......orbo.orbo..",
-    ".......oktkbktko..",
-    ".......okbgtwkbo..",
-    ".......obktknwwwn.",
-    "......okgkbkwwww..",
-    ".....oktkbktwwwu..",
-    "....okbtkbtbuwww..",
-    ".ww.oktkbtkbuwww..",
-    "wkbokbtkbuuuoww...",
-    ".oookbuuuuuuoww...",
-    "...ouuuuuuuuoww...",
+    ".............ooo....ooo.....",
+    "............obRro..obRro....",
+    "............obrrbo.obrrbo...",
+    "............okbrbo.okbrbo...",
+    ".............okbkooobkbko...",
+    ".............oktbbkbkbbkoo..",
+    "..............okbbWnbbkbbko.",
+    "..............oktbnnkbktno..",
+    ".............okbbkbbwwwww...",
+    "............oktgbkbbwwooo...",
+    "...........okbbtkbkbwwwuo...",
+    "..ooo.....okbtkbkkbbwwwuo...",
+    ".owwbo...okbbtgbkkbuwwwuo...",
+    "owwubkoookbkbkkbuuuwwwuo....",
+    ".ooooubkokbbuuuuuuuoowwo....",
+    "......ooooooooooooo..oo.....",
   ],
-  // Happy ears-up mid-air jump frame!
+  // Happy mid-air jump! Ears tall, long tail trailing, white paws tucked/extended
   jump: [
-    ".........oo...oo..",
-    "........orbo.orbo.",
-    "........oktkbktko.",
-    "........okbgtwkbo.",
-    "w...ooooobktknwwwn",
-    "wkbokgkbkgkbgwwww.",
-    ".oooktkbktkbtwwwu.",
-    "..okbtkbktkbuuww..",
-    ".owkbuuuuuuuwwwo..",
-    "oww..........oww..",
-    "..............ow..",
-    "..................",
+    "..............ooo....ooo....",
+    ".............obRro..obRro...",
+    ".............obrrbo.obrrbo..",
+    ".............okbrbo.okbrbo..",
+    "..............okbkooobkbko..",
+    "..............oktbbkbkbbkoo.",
+    "...............okbbWnbbkbbko",
+    "..ooo...ooooooo.oktbnnkbktno",
+    ".owwbookgttbkbbbookbbkbwwwo.",
+    "owwubkkkbbtgbkkbkbkbbwwooo..",
+    ".oooookbkbbttkkbbtgbwwwuo...",
+    "....okbttkbkkbbkbkbuwwuo....",
+    "...owwobbuuuuuuuuuukwwwo....",
+    "..owwo................owwo..",
+    "...oo..................oo...",
+    "............................",
   ],
-  // Barking enthusiastically with tiny pink tongue!
+  // Barking enthusiastically! Tail high, muzzle open with cute pink tongue!
   bark: [
-    ".........oo...oo..",
-    "........orbo.orbo.",
-    "..ww....oktkbktko.",
-    "..wkb...okbgtwkbo.",
-    "...okoooobktknwwwn",
-    "...okgkbkgkbgwwpo.",
-    "...oktkbktkbtwww..",
-    "...oktkbktkbuuww..",
-    "...okbuuuuuuwwwo..",
-    "....okwu...okwu...",
-    "....owwu...owwu...",
-    "....oww....oww....",
+    "..............ooo....ooo....",
+    "..............obRro..obRro..",
+    "..ooo........obrrbo.obrrbo..",
+    ".owwbo.......okbrbo.okbrbo..",
+    ".owbbko.......okbkooobkbko..",
+    "..oobkko......oktbbkbkbbkoo.",
+    "....ookko......okbbWnbbkbbko",
+    ".....ookooooooo.oktbnnkbktno",
+    ".....obkgttbkbbbookbbkbwwwo.",
+    "....okkkbbtgbkkbkbkbbwppoo..",
+    "....okbkbbttkkbbtgbkbwwwuo..",
+    "....okbttkbkkbbkbkkbwwwuo...",
+    ".....okbkbkbbtgbkkbuwwwo....",
+    "......okbbuuuuuuuuukwwo.....",
+    "......ouowwo.....ouowwo.....",
+    ".......o.oo.......o.oo......",
   ],
 };
 
@@ -459,7 +557,6 @@ const PIXEL_FONT: Record<string, string[]> = {
   "!": [".#.", ".#.", ".#.", "...", ".#."],
   ".": ["...", "...", "...", "...", ".#."],
   "-": ["...", "...", "###", "...", "..."],
-  "/": ["..#", "..#", ".#.", "#..", "#.."],
   " ": ["...", "...", "...", "...", "..."],
 };
 
@@ -474,67 +571,69 @@ export function drawPixelText(
   x: number,
   y: number,
   color: string,
+  shadowColor?: string,
 ): void {
   const upper = text.toUpperCase();
-  const rx = Math.round(x);
+  let cursor = Math.round(x);
   const ry = Math.round(y);
-  ctx.fillStyle = color;
   for (let i = 0; i < upper.length; i++) {
     const ch = upper[i]!;
-    const glyph = PIXEL_FONT[ch];
-    if (!glyph) continue;
-    const gx = rx + i * 4;
-    for (let row = 0; row < glyph.length; row++) {
-      const line = glyph[row]!;
-      for (let col = 0; col < line.length; col++) {
-        if (line[col] === "#") {
-          ctx.fillRect(gx + col, ry + row, 1, 1);
+    const glyph = PIXEL_FONT[ch] ?? PIXEL_FONT[" "]!;
+    if (shadowColor) {
+      ctx.fillStyle = shadowColor;
+      for (let r = 0; r < glyph.length; r++) {
+        const row = glyph[r]!;
+        for (let c = 0; c < row.length; c++) {
+          if (row[c] === "#") ctx.fillRect(cursor + c, ry + r + 1, 1, 1);
         }
       }
     }
+    ctx.fillStyle = color;
+    for (let r = 0; r < glyph.length; r++) {
+      const row = glyph[r]!;
+      for (let c = 0; c < row.length; c++) {
+        if (row[c] === "#") ctx.fillRect(cursor + c, ry + r, 1, 1);
+      }
+    }
+    cursor += 4;
   }
 }
 
-/** Crisp pixel "WOOF!" speech bubble above the corgi when barking. */
+/** Crisp indie pixel-art "WOOF!" speech bubble drawn above the Cardigan Corgi. */
 export function drawWoofBubble(
   ctx: CanvasRenderingContext2D,
   anchorX: number,
   anchorY: number,
   popOffset = 0,
 ): void {
-  const text = "WOOF!";
-  const textW = measurePixelText(text); // 19px
-  const padX = 3;
-  const padY = 2;
-  const boxW = textW + padX * 2; // 25px
-  const boxH = 5 + padY * 2; // 9px
-  const bx = Math.round(anchorX - boxW / 2);
-  const by = Math.round(anchorY - boxH - 4 - popOffset);
+  const label = "WOOF!";
+  const textW = measurePixelText(label);
+  const bw = textW + 6;
+  const bh = 9;
+  const bx = Math.round(anchorX - bw / 2);
+  const by = Math.round(anchorY - bh - 5 - popOffset);
 
-  // Dark crisp 1px outer frame (rounded corners)
   ctx.fillStyle = "#141012";
-  ctx.fillRect(bx + 1, by - 1, boxW - 2, boxH + 2);
-  ctx.fillRect(bx - 1, by + 1, boxW + 2, boxH - 2);
-  ctx.fillRect(bx, by, boxW, boxH);
+  ctx.fillRect(bx + 1, by - 1, bw - 2, 1);
+  ctx.fillRect(bx + 1, by + bh, bw - 2, 1);
+  ctx.fillRect(bx - 1, by + 1, 1, bh - 2);
+  ctx.fillRect(bx + bw, by + 1, 1, bh - 2);
+  ctx.fillRect(bx, by, 1, 1);
+  ctx.fillRect(bx + bw - 1, by, 1, 1);
+  ctx.fillRect(bx, by + bh - 1, 1, 1);
+  ctx.fillRect(bx + bw - 1, by + bh - 1, 1, 1);
 
-  // Warm cream speech bubble interior
-  ctx.fillStyle = "#f8f3e8";
-  ctx.fillRect(bx + 1, by, boxW - 2, boxH);
-  ctx.fillRect(bx, by + 1, boxW, boxH - 2);
+  ctx.fillStyle = "#faf5eb";
+  ctx.fillRect(bx, by + 1, bw, bh - 2);
+  ctx.fillRect(bx + 1, by, bw - 2, bh);
 
-  // Subtle bottom shading inside bubble
-  ctx.fillStyle = "#e3d9c6";
-  ctx.fillRect(bx + 1, by + boxH - 1, boxW - 2, 1);
-
-  // Little downward speech pointer tail
-  const tx = Math.round(anchorX);
+  const tx = Math.round(anchorX) - 1;
   ctx.fillStyle = "#141012";
-  ctx.fillRect(tx - 2, by + boxH, 4, 2);
-  ctx.fillRect(tx - 1, by + boxH + 2, 2, 1);
-  ctx.fillStyle = "#f8f3e8";
-  ctx.fillRect(tx - 1, by + boxH, 2, 1);
-  ctx.fillRect(tx - 1, by + boxH + 1, 1, 1);
+  ctx.fillRect(tx - 1, by + bh, 4, 2);
+  ctx.fillRect(tx, by + bh + 2, 2, 1);
+  ctx.fillStyle = "#faf5eb";
+  ctx.fillRect(tx, by + bh, 2, 1);
+  ctx.fillRect(tx, by + bh + 1, 1, 1);
 
-  // Crisp pixel text "WOOF!"
-  drawPixelText(ctx, text, bx + padX, by + padY, "#261a18");
+  drawPixelText(ctx, label, bx + 3, by + 2, "#1c1620");
 }
