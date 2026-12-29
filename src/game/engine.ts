@@ -1,10 +1,11 @@
 /**
- * 60fps indie pixel platformer engine for alechoey.dev.
- * Features coyote time, jump buffering, variable jump height, double jump,
- * subtle landing squash & dust puffs, dynamic trailing terracotta scarf physics,
- * idle blinking, smooth biome sky cross-fading, crackling summit campfire embers,
- * and a brindle Cardigan Welsh Corgi companion that trails, hops onto platforms,
- * sits beside Alec when idle (with cozy campfire pixel hearts!), and barks "WOOF!".
+ * 60fps multi-biome indie pixel platformer engine for alechoey.dev.
+ *
+ * Four distinct worlds with signature mechanics:
+ * 1. Brooklyn Rooftops — classic parkour + warm steam vent updrafts
+ * 2. Redwood Forest    — squishy glowing bounce mushrooms + moving canopy boughs
+ * 3. Crystal Caverns   — dynamic lantern glow + Celeste-style dash crystals + crumbling stone ledges
+ * 4. Aurora Summit     — slippery ice ledges + swirling alpine wind updrafts + cozy summit campfire
  */
 import { BIOMES, LANDMARKS, type BiomeDef, type BiomeId, type LandmarkData } from "../data/site";
 import { SoundFX } from "./audio";
@@ -26,14 +27,28 @@ import {
 } from "./sprites";
 import {
   BOUNCE_PADS,
+  CRUMBLE_PLATFORMS,
+  DASH_CRYSTALS,
   drawBouncePads,
+  drawCavernLighting,
+  drawCrumblePlatforms,
+  drawDashCrystals,
   drawLandmarkProp,
+  drawMovingPlatforms,
+  drawMushroomPads,
   drawPlatforms,
+  drawSteamVents,
+  drawWindZones,
   drawWorldBackdrop,
   drawWorldForegroundProps,
+  getMovingPlatformPos,
   GROUND_Y,
+  MOVING_PLATFORMS,
+  MUSHROOM_PADS,
   PLATFORMS,
+  STEAM_VENTS,
   VIEW_H,
+  WIND_ZONES,
   WORLD_WIDTH,
 } from "./world";
 
@@ -49,10 +64,20 @@ interface Particle {
   kind?: "dot" | "heart";
 }
 
-interface Crumb {
+interface CrumbleState {
+  phase: "solid" | "shaking" | "gone";
+  timer: number;
+}
+
+interface SurfaceRect {
   x: number;
   y: number;
-  onGround: boolean;
+  w: number;
+  h: number;
+  oneWay?: boolean;
+  ice?: boolean;
+  movingId?: string;
+  crumbleId?: string;
 }
 
 export interface EngineCallbacks {
@@ -67,13 +92,15 @@ export interface EngineCallbacks {
 }
 
 const GRAVITY = 560;
-const MOVE_SPEED = 114;
+const MOVE_SPEED = 116;
 const ACCEL = 940;
+const ICE_ACCEL = 360;
+const ICE_FRICTION = 145;
 const JUMP_VEL = -206;
 const DOUBLE_JUMP_VEL = -184;
 
-const CAMPFIRE_X = 2630;
-const CAMPFIRE_Y = 156;
+const CAMPFIRE_X = 2770;
+const CAMPFIRE_Y = 146;
 
 export class PlatformerEngine {
   readonly sfx = new SoundFX();
@@ -85,13 +112,15 @@ export class PlatformerEngine {
   private elapsed = 0;
   private viewW = 426;
 
-  // Player state (top-left of 12x16 sprite)
+  // Player state (top-left of 14x22 sprite)
   private px = 92;
   private py = GROUND_Y - PLAYER_H;
   private vx = 0;
   private vy = 0;
   private facingLeft = false;
   private onGround = true;
+  private onIce = false;
+  private standingMovingId: string | null = null;
   private coyote = 0;
   private jumpBuffer = 0;
   private airJumps = 1;
@@ -110,13 +139,20 @@ export class PlatformerEngine {
   private cvy = 0;
   private cFacingLeft = false;
   private cOnGround = true;
+  private cStandingMovingId: string | null = null;
   private cAirJumps = 1;
   private cStrandedTimer = 0;
   private cBarkTimer = 0;
   private cRunTimer = 0;
   private cIdleTimer = 0;
   private cHeartTimer = 1.2;
-  private crumbs: Crumb[] = [];
+
+  // Biome mechanic runtime states
+  private mushroomSquish = new Map<string, number>();
+  private crumbleStates = new Map<string, CrumbleState>();
+  private crystalCooldowns = new Map<string, number>();
+  private movingPos = new Map<string, { x: number; y: number }>();
+  private movingDelta = new Map<string, { dx: number; dy: number }>();
 
   // Camera & sky blending
   private camX = 0;
@@ -147,6 +183,14 @@ export class PlatformerEngine {
     if (!ctx) throw new Error("2D context unavailable");
     this.ctx = ctx;
     this.callbacks = callbacks;
+
+    for (const m of MOVING_PLATFORMS) {
+      this.movingPos.set(m.id, getMovingPlatformPos(m, 0));
+      this.movingDelta.set(m.id, { dx: 0, dy: 0 });
+    }
+    for (const c of CRUMBLE_PLATFORMS) {
+      this.crumbleStates.set(c.id, { phase: "solid", timer: 0 });
+    }
 
     this.onResizeBound = () => this.resize();
     this.onKeyDownBound = (e) => this.handleKeyDown(e);
@@ -192,12 +236,13 @@ export class PlatformerEngine {
     this.vy = 0;
     this.facingLeft = false;
     this.onGround = false;
+    this.standingMovingId = null;
     this.cx = Math.max(8, this.px - 34);
     this.cy = this.py + (PLAYER_H - CORGI_H);
     this.cvx = 0;
     this.cvy = 0;
+    this.cStandingMovingId = null;
     this.cIdleTimer = 0;
-    this.crumbs = [];
     this.spawnBurst(this.px + PLAYER_W / 2, this.py + PLAYER_H / 2, biome.accent, 14);
     this.sfx.discover();
     this.checkLandmarks();
@@ -217,13 +262,14 @@ export class PlatformerEngine {
     this.vy = 0;
     this.facingLeft = false;
     this.onGround = true;
+    this.standingMovingId = null;
     this.cx = Math.max(8, this.px - 32);
     this.cy = floorY - CORGI_H;
     this.cvx = 0;
     this.cvy = 0;
     this.cOnGround = true;
+    this.cStandingMovingId = null;
     this.cIdleTimer = 0;
-    this.crumbs = [];
 
     if (!this.discovered.has(lm.id)) {
       this.discovered.add(lm.id);
@@ -242,6 +288,7 @@ export class PlatformerEngine {
     if (this.cOnGround) {
       this.cvy = -118;
       this.cOnGround = false;
+      this.cStandingMovingId = null;
     }
     this.spawnBurst(this.cx + CORGI_W / 2, this.cy + 2, "#f8f3e8", 6);
     this.sfx.bark();
@@ -304,28 +351,146 @@ export class PlatformerEngine {
     }
   }
 
+  private updateWorldMechanics(dt: number): void {
+    // 1. Moving platforms (Redwood canopy boughs & Cavern brass lift)
+    for (const m of MOVING_PLATFORMS) {
+      const prev = this.movingPos.get(m.id) ?? { x: m.x, y: m.y };
+      const next = getMovingPlatformPos(m, this.elapsed);
+      this.movingDelta.set(m.id, { dx: next.x - prev.x, dy: next.y - prev.y });
+      this.movingPos.set(m.id, next);
+    }
+
+    // 2. Mushroom squish decay
+    for (const [id, sq] of this.mushroomSquish) {
+      const next = Math.max(0, sq - dt * 4.5);
+      if (next <= 0) this.mushroomSquish.delete(id);
+      else this.mushroomSquish.set(id, next);
+    }
+
+    // 3. Crumbling stone ledges (Crystal Caverns)
+    for (const c of CRUMBLE_PLATFORMS) {
+      const st = this.crumbleStates.get(c.id);
+      if (!st || st.phase === "solid") continue;
+      st.timer -= dt;
+      if (st.phase === "shaking") {
+        if (Math.random() < dt * 16) {
+          this.particles.push({
+            x: c.x + Math.random() * c.w,
+            y: c.y + c.h,
+            vx: -10 + Math.random() * 20,
+            vy: 18 + Math.random() * 24,
+            life: 0.35,
+            maxLife: 0.35,
+            color: "#6b738f",
+            size: 2,
+          });
+        }
+        if (st.timer <= 0) {
+          st.phase = "gone";
+          st.timer = 2.4;
+          this.spawnBurst(c.x + c.w / 2, c.y + 4, "#8a94b8", 10);
+          this.sfx.crumble();
+        }
+      } else if (st.phase === "gone" && st.timer <= 0) {
+        st.phase = "solid";
+        st.timer = 0;
+        this.spawnBurst(c.x + c.w / 2, c.y + 4, "#6be8f0", 6);
+      }
+    }
+
+    // 4. Dash crystal respawn timers (Crystal Caverns)
+    for (const [id, cd] of this.crystalCooldowns) {
+      const next = cd - dt;
+      if (next <= 0) this.crystalCooldowns.delete(id);
+      else this.crystalCooldowns.set(id, next);
+    }
+  }
+
+  private getActiveSurfaces(): SurfaceRect[] {
+    const list: SurfaceRect[] = PLATFORMS.map((p) => ({
+      x: p.x,
+      y: p.y,
+      w: p.w,
+      h: p.h,
+      oneWay: p.oneWay,
+      ice: p.ice,
+    }));
+    for (const m of MOVING_PLATFORMS) {
+      const pos = this.movingPos.get(m.id) ?? { x: m.x, y: m.y };
+      list.push({
+        x: pos.x,
+        y: pos.y,
+        w: m.w,
+        h: m.h,
+        oneWay: true,
+        movingId: m.id,
+      });
+    }
+    for (const c of CRUMBLE_PLATFORMS) {
+      const st = this.crumbleStates.get(c.id);
+      if (st && st.phase === "gone") continue;
+      list.push({
+        x: c.x,
+        y: c.y,
+        w: c.w,
+        h: c.h,
+        oneWay: true,
+        crumbleId: c.id,
+      });
+    }
+    return list;
+  }
+
   private update(dt: number): void {
-    // 1. Horizontal player movement
+    // 0. Advance moving platforms, mushrooms, crumble blocks, dash crystals
+    this.updateWorldMechanics(dt);
+
+    // Carry player with moving platform if riding one
+    if (this.onGround && this.standingMovingId) {
+      const d = this.movingDelta.get(this.standingMovingId);
+      if (d) {
+        this.px += d.dx;
+        this.py += d.dy;
+      }
+    }
+
+    // 1. Horizontal player movement (with slippery ice physics on Summit ice ledges!)
     const left = this.keys.has("ArrowLeft") || this.keys.has("KeyA") || this.touchLeft;
     const right = this.keys.has("ArrowRight") || this.keys.has("KeyD") || this.touchRight;
     const targetVx = (right ? 1 : 0) * MOVE_SPEED - (left ? 1 : 0) * MOVE_SPEED;
+    const accel = this.onGround && this.onIce ? ICE_ACCEL : ACCEL;
 
     if (targetVx !== 0) {
+      // Sparkling ice-skid particles when reversing on ice!
+      if (this.onGround && this.onIce && Math.sign(targetVx) !== Math.sign(this.vx) && Math.abs(this.vx) > 35) {
+        if (Math.random() < dt * 28) {
+          this.particles.push({
+            x: this.px + PLAYER_W / 2,
+            y: this.py + PLAYER_H - 1,
+            vx: -Math.sign(targetVx) * (16 + Math.random() * 18),
+            vy: -14 - Math.random() * 14,
+            life: 0.25,
+            maxLife: 0.25,
+            color: "#d4f3ff",
+            size: 1,
+          });
+        }
+      }
       this.facingLeft = targetVx < 0;
       const diff = targetVx - this.vx;
-      const step = ACCEL * dt;
+      const step = accel * dt;
       this.vx += Math.abs(diff) <= step ? diff : Math.sign(diff) * step;
       this.runTimer += dt * 11;
       this.playerIdleTimer = 0;
     } else {
-      const friction = (this.onGround ? 1150 : 420) * dt;
+      const friction = (this.onGround ? (this.onIce ? ICE_FRICTION : 1150) : 420) * dt;
       this.vx = Math.abs(this.vx) <= friction ? 0 : this.vx - Math.sign(this.vx) * friction;
       if (this.onGround && Math.abs(this.vx) < 4) {
         this.playerIdleTimer += dt;
       }
     }
 
-    // Subtle running footstep dust puffs
+    // Running footstep dust / ice sparkle
     if (this.onGround && Math.abs(this.vx) > 55) {
       this.stepDustTimer -= dt;
       if (this.stepDustTimer <= 0) {
@@ -337,7 +502,7 @@ export class PlatformerEngine {
           vy: -8 - Math.random() * 10,
           life: 0.22,
           maxLife: 0.22,
-          color: "#ded4c5",
+          color: this.onIce ? "#d4f3ff" : "#ded4c5",
           size: 1,
         });
       }
@@ -370,6 +535,7 @@ export class PlatformerEngine {
       if (this.coyote > 0) {
         this.vy = JUMP_VEL;
         this.onGround = false;
+        this.standingMovingId = null;
         this.coyote = 0;
         this.jumpBuffer = 0;
         this.jumpStretchTimer = 0.11;
@@ -385,7 +551,70 @@ export class PlatformerEngine {
       }
     }
 
-    // 3. Integrate & collide player (12x16)
+    // 3. Biome air forces: Brooklyn Steam Vents & Aurora Summit Wind Zones!
+    const pCenterX = this.px + PLAYER_W / 2;
+    const pCenterY = this.py + PLAYER_H / 2;
+
+    for (const vent of STEAM_VENTS) {
+      if (
+        pCenterX >= vent.x - 4 &&
+        pCenterX <= vent.x + vent.w + 4 &&
+        this.py + PLAYER_H >= vent.y &&
+        this.py <= vent.y + vent.h
+      ) {
+        this.vy = Math.max(-162, this.vy - vent.strength * dt);
+        this.onGround = false;
+        this.standingMovingId = null;
+        this.airJumps = 1;
+        this.sfx.whoosh();
+        if (Math.random() < dt * 18) {
+          this.particles.push({
+            x: vent.x + Math.random() * vent.w,
+            y: this.py + PLAYER_H,
+            vx: -6 + Math.random() * 12,
+            vy: -42 - Math.random() * 28,
+            life: 0.45,
+            maxLife: 0.45,
+            color: "rgba(245, 240, 232, 0.7)",
+            size: 2,
+          });
+        }
+      }
+    }
+
+    for (const wz of WIND_ZONES) {
+      if (
+        pCenterX >= wz.x &&
+        pCenterX <= wz.x + wz.w &&
+        pCenterY >= wz.y &&
+        pCenterY <= wz.y + wz.h
+      ) {
+        this.vy = Math.max(-158, this.vy + wz.fy * dt);
+        this.vx = Math.max(-MOVE_SPEED, Math.min(MOVE_SPEED + 32, this.vx + wz.fx * dt));
+        this.onGround = false;
+        this.standingMovingId = null;
+        this.airJumps = 1;
+        this.sfx.whoosh();
+      }
+    }
+
+    // Crystal Caverns: Celeste-style Air-Dash / Boost Crystals!
+    for (const cr of DASH_CRYSTALS) {
+      if (this.crystalCooldowns.has(cr.id)) continue;
+      if (Math.hypot(pCenterX - cr.x, pCenterY - cr.y) < 18) {
+        this.crystalCooldowns.set(cr.id, 2.6);
+        this.airJumps = 1;
+        this.vy = Math.min(this.vy, -172);
+        this.vx = (this.facingLeft ? -1 : 1) * Math.max(Math.abs(this.vx), 118);
+        this.onGround = false;
+        this.standingMovingId = null;
+        this.jumpStretchTimer = 0.14;
+        this.spawnBurst(cr.x, cr.y, cr.color, 14);
+        this.sfx.crystal();
+      }
+    }
+
+    // 4. Integrate & collide player against static + moving + crumbling surfaces
     const prevBottom = this.py + PLAYER_H;
     const prevVy = this.vy;
     this.vy = Math.min(360, this.vy + GRAVITY * dt);
@@ -394,23 +623,57 @@ export class PlatformerEngine {
 
     const wasGround = this.onGround;
     this.onGround = false;
+    this.onIce = false;
+    this.standingMovingId = null;
 
-    for (const p of PLATFORMS) {
-      const overlapX = this.px + PLAYER_W - 2 > p.x && this.px + 2 < p.x + p.w;
+    const surfaces = this.getActiveSurfaces();
+    for (const s of surfaces) {
+      const overlapX = this.px + PLAYER_W - 2 > s.x && this.px + 2 < s.x + s.w;
       if (!overlapX) continue;
-      if (this.vy >= 0 && prevBottom <= p.y + 5 && this.py + PLAYER_H >= p.y) {
-        this.py = p.y - PLAYER_H;
+      if (this.vy >= 0 && prevBottom <= s.y + 6 && this.py + PLAYER_H >= s.y) {
+        this.py = s.y - PLAYER_H;
         this.vy = 0;
         this.onGround = true;
+        this.onIce = Boolean(s.ice);
+        this.standingMovingId = s.movingId ?? null;
+        if (s.crumbleId) {
+          const st = this.crumbleStates.get(s.crumbleId);
+          if (st && st.phase === "solid") {
+            st.phase = "shaking";
+            st.timer = 0.58;
+          }
+        }
         if (!wasGround && prevVy > 65) {
           this.landSquashTimer = 0.09;
-          this.spawnDustPuff(this.px + PLAYER_W / 2, this.py + PLAYER_H, "#ded4c5", 6);
+          this.spawnDustPuff(this.px + PLAYER_W / 2, this.py + PLAYER_H, this.onIce ? "#d4f3ff" : "#ded4c5", 6);
+          this.sfx.land();
         }
         break;
       }
     }
 
-    // Bounce pads
+    // Redwood Forest: Squishy Glowing Bounce Mushrooms!
+    for (const m of MUSHROOM_PADS) {
+      const overlapX = this.px + PLAYER_W - 2 > m.x && this.px + 2 < m.x + m.w;
+      if (
+        overlapX &&
+        this.vy >= 0 &&
+        this.py + PLAYER_H >= m.y - 4 &&
+        this.py + PLAYER_H <= m.y + 12
+      ) {
+        this.py = m.y - PLAYER_H;
+        this.vy = m.power;
+        this.onGround = false;
+        this.standingMovingId = null;
+        this.airJumps = 1;
+        this.jumpStretchTimer = 0.16;
+        this.mushroomSquish.set(m.id, 1.0);
+        this.spawnBurst(m.x + m.w / 2, m.y, m.color, 12);
+        this.sfx.shroom();
+      }
+    }
+
+    // Bounce pads (cavern exit)
     for (const pad of BOUNCE_PADS) {
       const overlapX = this.px + PLAYER_W - 2 > pad.x && this.px + 2 < pad.x + pad.w;
       if (
@@ -422,6 +685,7 @@ export class PlatformerEngine {
         this.py = pad.y - PLAYER_H;
         this.vy = pad.power;
         this.onGround = false;
+        this.standingMovingId = null;
         this.airJumps = 1;
         this.jumpStretchTimer = 0.14;
         this.spawnBurst(pad.x + pad.w / 2, pad.y, "#ffe39c", 10);
@@ -436,17 +700,10 @@ export class PlatformerEngine {
       this.onGround = true;
     }
 
-    // Drop breadcrumbs for the brindle Cardigan Corgi
-    const last = this.crumbs[this.crumbs.length - 1];
-    if (!last || Math.hypot(this.px - last.x, this.py - last.y) > 8) {
-      this.crumbs.push({ x: this.px, y: this.py, onGround: this.onGround });
-      if (this.crumbs.length > 40) this.crumbs.shift();
-    }
+    // 5. Update brindle Cardigan Corgi companion (shares moving platforms, steam vents, wind, mushrooms!)
+    this.updateCorgi(dt, surfaces);
 
-    // 4. Update brindle Cardigan Corgi companion
-    this.updateCorgi(dt);
-
-    // 5. Smooth camera with gentle look-ahead
+    // 6. Smooth camera with gentle look-ahead
     const lookAhead = this.facingLeft ? -26 : 34;
     const targetCam = Math.max(
       0,
@@ -454,7 +711,7 @@ export class PlatformerEngine {
     );
     this.camX += (targetCam - this.camX) * Math.min(1, dt * 6.5);
 
-    // 6. Biome sky blend & ambient particles + campfire embers
+    // 7. Biome sky blend & biome-specific ambient particles + campfire embers
     const biome = this.biomeAt(this.px + PLAYER_W / 2);
     this.skyCur = {
       top: blendColor(this.skyCur.top, biome.skyTop, dt * 2.5),
@@ -462,11 +719,11 @@ export class PlatformerEngine {
       bot: blendColor(this.skyCur.bot, biome.skyBot, dt * 2.5),
     };
 
-    if (Math.random() < dt * 7.5) {
+    if (Math.random() < dt * 8) {
       this.spawnAmbientParticle(biome);
     }
 
-    // Crackling rising campfire embers whenever the summit campfire is in view!
+    // Crackling rising campfire embers whenever the summit campfire is in view
     if (CAMPFIRE_X > this.camX - 40 && CAMPFIRE_X < this.camX + this.viewW + 40) {
       this.emberTimer -= dt;
       if (this.emberTimer <= 0) {
@@ -496,39 +753,48 @@ export class PlatformerEngine {
       if (pt.life <= 0) this.particles.splice(i, 1);
     }
 
-    // 7. Landmark & HUD state check
+    // 8. Landmark & HUD state check
     this.checkLandmarks();
   }
 
-  private updateCorgi(dt: number): void {
+  private updateCorgi(dt: number, surfaces: SurfaceRect[]): void {
     this.cBarkTimer = Math.max(0, this.cBarkTimer - dt);
 
-    const nearCampfire =
-      Math.hypot(this.px + PLAYER_W / 2 - CAMPFIRE_X, this.py + PLAYER_H - CAMPFIRE_Y) < 70;
+    // Carry corgi with moving platform if standing on one
+    if (this.cOnGround && this.cStandingMovingId) {
+      const d = this.movingDelta.get(this.cStandingMovingId);
+      if (d) {
+        this.cx += d.dx;
+        this.cy += d.dy;
+      }
+    }
 
-    // Find the platform Alec is standing on (or directly above) so the corgi always aims safely onto it!
+    const nearCampfire =
+      Math.hypot(this.px + PLAYER_W / 2 - CAMPFIRE_X, this.py + PLAYER_H - CAMPFIRE_Y) < 75;
+
+    // Find the surface Alec is standing on so the corgi always lands safely inside its edges!
     const playerCenterX = this.px + PLAYER_W / 2;
     const playerBottom = this.py + PLAYER_H;
     const playerPlat =
-      PLATFORMS.find(
-        (p) =>
-          playerCenterX >= p.x &&
-          playerCenterX <= p.x + p.w &&
-          Math.abs(playerBottom - p.y) <= 6,
+      surfaces.find(
+        (s) =>
+          playerCenterX >= s.x &&
+          playerCenterX <= s.x + s.w &&
+          Math.abs(playerBottom - s.y) <= 6,
       ) ?? null;
 
-    // Preferred spot ~32px behind Alec, clamped inside Alec's platform so the corgi never walks off its edge!
     let targetX = this.px + (this.facingLeft ? 22 : -34);
-    if (playerPlat && playerPlat.w >= CORGI_W + 8) {
-      const minX = playerPlat.x + 2;
-      const maxX = playerPlat.x + playerPlat.w - CORGI_W - 2;
-      // If behind Alec is off the platform edge, sit on the other side of Alec instead!
+    if (playerPlat && playerPlat.w >= CORGI_W + 4) {
+      const minX = playerPlat.x + 1;
+      const maxX = playerPlat.x + playerPlat.w - CORGI_W - 1;
       if (targetX < minX || targetX > maxX) {
         const altX = this.px + (this.facingLeft ? -34 : 22);
         targetX = Math.max(minX, Math.min(maxX, altX));
       } else {
         targetX = Math.max(minX, Math.min(maxX, targetX));
       }
+    } else if (playerPlat) {
+      targetX = playerPlat.x + (playerPlat.w - CORGI_W) / 2;
     } else {
       targetX = Math.max(8, Math.min(WORLD_WIDTH - CORGI_W - 8, targetX));
     }
@@ -536,15 +802,16 @@ export class PlatformerEngine {
     const dx = targetX - this.cx;
     const dy = this.py + (PLAYER_H - CORGI_H) - this.cy;
 
-    // Track if corgi is separated far from Alec; rescue with a joyful spring onto Alec's ledge
-    if (Math.hypot(dx, dy) > 170) {
+    // Rescue leap if ever separated across big gaps/wind/crystals
+    if (Math.hypot(dx, dy) > 165) {
       this.cStrandedTimer += dt;
-      if (this.cStrandedTimer > 1.2 || Math.abs(dx) > 220) {
+      if (this.cStrandedTimer > 1.0 || Math.abs(dx) > 215) {
         this.cx = targetX;
         this.cy = this.py + (PLAYER_H - CORGI_H) - 10;
         this.cvx = 0;
-        this.cvy = -80;
+        this.cvy = -85;
         this.cOnGround = false;
+        this.cStandingMovingId = null;
         this.cStrandedTimer = 0;
         this.spawnBurst(this.cx + CORGI_W / 2, this.cy + CORGI_H / 2, "#faf5eb", 8);
         return;
@@ -554,7 +821,7 @@ export class PlatformerEngine {
     }
 
     if (Math.abs(dx) > 4) {
-      const speed = Math.min(138, Math.max(58, Math.abs(dx) * 3.0));
+      const speed = Math.min(144, Math.max(60, Math.abs(dx) * 3.1));
       this.cvx = Math.sign(dx) * speed;
       this.cFacingLeft = dx < 0;
       this.cRunTimer += dt * 12;
@@ -563,7 +830,6 @@ export class PlatformerEngine {
       this.cvx *= Math.max(0, 1 - dt * 14);
       if (this.cOnGround && Math.abs(this.cvx) < 6) {
         this.cIdleTimer += dt;
-        // Face Alec (or the crackling campfire!) when sitting cozily
         if (nearCampfire && this.playerIdleTimer > 0.5) {
           this.cFacingLeft = CAMPFIRE_X < this.cx + CORGI_W / 2;
         } else {
@@ -572,23 +838,53 @@ export class PlatformerEngine {
       }
     }
 
-    // Dynamic super-corgi jump scaled to reach ANY platform Alec is on!
+    // Dynamic super-corgi jump + mid-air double-hop so the corgi reaches EVERY platform!
     if (this.cOnGround) {
       this.cAirJumps = 1;
-      if (dy < -10 && Math.abs(dx) < 130) {
+      if (dy < -10 && Math.abs(dx) < 135) {
         const neededH = Math.abs(dy) + 18;
-        const neededVel = -Math.min(350, Math.max(215, Math.sqrt(2 * GRAVITY * neededH)));
+        const neededVel = -Math.min(355, Math.max(215, Math.sqrt(2 * GRAVITY * neededH)));
         this.cvy = neededVel;
         this.cOnGround = false;
+        this.cStandingMovingId = null;
         this.cIdleTimer = 0;
         this.spawnDustPuff(this.cx + CORGI_W / 2, this.cy + CORGI_H, "#e8dfd1", 5);
       }
-    } else if (this.cAirJumps > 0 && this.cvy > -15 && dy < -10 && Math.abs(dx) < 120) {
-      // Adorable mid-air double-hop so the corgi ALWAYS clears high platforms!
+    } else if (this.cAirJumps > 0 && this.cvy > -15 && dy < -10 && Math.abs(dx) < 125) {
       const neededH = Math.abs(dy) + 16;
-      this.cvy = -Math.min(280, Math.max(175, Math.sqrt(2 * GRAVITY * neededH)));
+      this.cvy = -Math.min(285, Math.max(175, Math.sqrt(2 * GRAVITY * neededH)));
       this.cAirJumps = 0;
       this.spawnBurst(this.cx + CORGI_W / 2, this.cy + CORGI_H, "#f7e6c4", 5);
+    }
+
+    // Corgi rides steam vents & alpine wind updrafts too!
+    const cCenterX = this.cx + CORGI_W / 2;
+    const cCenterY = this.cy + CORGI_H / 2;
+    for (const vent of STEAM_VENTS) {
+      if (
+        cCenterX >= vent.x - 4 &&
+        cCenterX <= vent.x + vent.w + 4 &&
+        this.cy + CORGI_H >= vent.y &&
+        this.cy <= vent.y + vent.h &&
+        dy < 10
+      ) {
+        this.cvy = Math.max(-155, this.cvy - vent.strength * dt);
+        this.cOnGround = false;
+        this.cStandingMovingId = null;
+      }
+    }
+    for (const wz of WIND_ZONES) {
+      if (
+        cCenterX >= wz.x &&
+        cCenterX <= wz.x + wz.w &&
+        cCenterY >= wz.y &&
+        cCenterY <= wz.y + wz.h &&
+        dy < 12
+      ) {
+        this.cvy = Math.max(-155, this.cvy + wz.fy * dt);
+        this.cOnGround = false;
+        this.cStandingMovingId = null;
+      }
     }
 
     const prevBottom = this.cy + CORGI_H;
@@ -597,18 +893,30 @@ export class PlatformerEngine {
     this.cy += this.cvy * dt;
 
     this.cOnGround = false;
-    for (const p of PLATFORMS) {
-      const overlapX = this.cx + CORGI_W - 4 > p.x && this.cx + 4 < p.x + p.w;
+    this.cStandingMovingId = null;
+    for (const s of surfaces) {
+      const overlapX = this.cx + CORGI_W - 4 > s.x && this.cx + 4 < s.x + s.w;
       if (!overlapX) continue;
-      // Drop through one-way platforms if Alec is below us
-      if (p.oneWay && dy > 18) continue;
-      // If Alec is standing on a specific higher platform, don't get snagged on a lower one-way ledge while climbing
-      if (p.oneWay && playerPlat && p.y > playerPlat.y + 8 && Math.abs(dx) < 85) continue;
-      if (this.cvy >= 0 && prevBottom <= p.y + 6 && this.cy + CORGI_H >= p.y) {
-        this.cy = p.y - CORGI_H;
+      if (s.oneWay && dy > 18) continue;
+      if (s.oneWay && playerPlat && s.y > playerPlat.y + 8 && Math.abs(dx) < 88) continue;
+      if (this.cvy >= 0 && prevBottom <= s.y + 7 && this.cy + CORGI_H >= s.y) {
+        this.cy = s.y - CORGI_H;
         this.cvy = 0;
         this.cOnGround = true;
+        this.cStandingMovingId = s.movingId ?? null;
         break;
+      }
+    }
+
+    // Corgi bounces happily on forest mushrooms!
+    for (const m of MUSHROOM_PADS) {
+      const overlapX = this.cx + CORGI_W - 4 > m.x && this.cx + 4 < m.x + m.w;
+      if (overlapX && this.cvy >= 0 && this.cy + CORGI_H >= m.y - 4 && this.cy + CORGI_H <= m.y + 12 && dy < 0) {
+        this.cy = m.y - CORGI_H;
+        this.cvy = m.power * 0.92;
+        this.cOnGround = false;
+        this.mushroomSquish.set(m.id, 0.85);
+        this.spawnBurst(m.x + m.w / 2, m.y, m.color, 6);
       }
     }
 
@@ -618,7 +926,7 @@ export class PlatformerEngine {
       this.cOnGround = true;
     }
 
-    // Cozy campfire hearts when sitting warmly beside Alec near the campfire!
+    // Cozy campfire hearts when sitting warmly beside Alec near the summit campfire
     if (nearCampfire && this.cOnGround && this.cIdleTimer > 0.7 && this.playerIdleTimer > 0.4) {
       this.cHeartTimer -= dt;
       if (this.cHeartTimer <= 0) {
@@ -674,6 +982,7 @@ export class PlatformerEngine {
 
     if (biome.id !== this.activeBiomeId) {
       this.activeBiomeId = biome.id;
+      this.sfx.biomeShift();
       changed = true;
     }
 
@@ -734,23 +1043,57 @@ export class PlatformerEngine {
 
   private spawnAmbientParticle(biome: BiomeDef): void {
     const x = this.camX + Math.random() * this.viewW;
-    const y = 26 + Math.random() * (GROUND_Y - 42);
-    const color =
-      biome.id === "summit"
-        ? "#ffe98a"
-        : biome.id === "projects"
-          ? "#f2b063"
-          : biome.id === "career"
-            ? "#8ce8dc"
-            : "#f5c28b";
+    if (biome.id === "summit") {
+      // Gentle falling pixel snow
+      this.particles.push({
+        x,
+        y: 6,
+        vx: -10 + Math.random() * 6,
+        vy: 18 + Math.random() * 16,
+        life: 3.4,
+        maxLife: 3.4,
+        color: "#eef6ff",
+        size: Math.random() > 0.7 ? 2 : 1,
+      });
+      return;
+    }
+    if (biome.id === "career") {
+      // Sunlit golden pollen & floating redwood leaves
+      this.particles.push({
+        x,
+        y: 22 + Math.random() * 120,
+        vx: -8 + Math.random() * 18,
+        vy: 6 + Math.random() * 10,
+        life: 2.6,
+        maxLife: 2.6,
+        color: Math.random() > 0.4 ? "#f7de8a" : "#7ae3a8",
+        size: 1,
+      });
+      return;
+    }
+    if (biome.id === "projects") {
+      // Floating bioluminescent cavern spores
+      this.particles.push({
+        x,
+        y: 44 + Math.random() * 140,
+        vx: -4 + Math.random() * 8,
+        vy: -5 - Math.random() * 7,
+        life: 2.2,
+        maxLife: 2.2,
+        color: Math.random() > 0.5 ? "#6be8f0" : "#f5b864",
+        size: 1,
+      });
+      return;
+    }
+    // Brooklyn warm dusk embers / fireflies
     this.particles.push({
       x,
-      y,
+      y: 30 + Math.random() * (GROUND_Y - 46),
       vx: -5 + Math.random() * 10,
       vy: -6 - Math.random() * 10,
-      life: 1.8 + Math.random() * 1.4,
+      life: 2.0 + Math.random() * 1.2,
       maxLife: 3.2,
-      color,
+      color: "#f5c28b",
       size: 1,
     });
   }
@@ -762,14 +1105,22 @@ export class PlatformerEngine {
     // 1. Sky + multi-layer biome parallax backdrop
     drawWorldBackdrop(ctx, this.camX, this.viewW, this.elapsed, this.skyCur);
 
-    // 2. Foreground biome atmosphere (streetlamps, swaying pub string lights, lookout deck railing, telescope, fireflies, biome signs)
+    // 2. Foreground biome atmosphere (brownstone lamps, redwood vines, cave ceiling stalactites, alpine pines & telescope)
     drawWorldForegroundProps(ctx, this.camX, this.viewW, this.elapsed);
 
-    // 3. Platforms & bounce pads
+    // 3. Static platforms, moving canopy boughs/lifts, crumbling stones
     drawPlatforms(ctx, this.camX, this.viewW);
-    drawBouncePads(ctx, this.camX, this.elapsed);
+    drawMovingPlatforms(ctx, this.camX, this.viewW, this.elapsed);
+    drawCrumblePlatforms(ctx, this.camX, this.viewW, this.crumbleStates, this.elapsed);
 
-    // 4. Animated landmark shrines + in-world milestone signboards & discovery checkmarks
+    // 4. Interactive biome mechanics (steam vents, bounce mushrooms, bounce pads, dash crystals, alpine wind)
+    drawSteamVents(ctx, this.camX, this.elapsed);
+    drawMushroomPads(ctx, this.camX, this.elapsed, this.mushroomSquish);
+    drawBouncePads(ctx, this.camX, this.elapsed);
+    drawDashCrystals(ctx, this.camX, this.elapsed, this.crystalCooldowns);
+    drawWindZones(ctx, this.camX, this.elapsed);
+
+    // 5. Animated landmark shrines + in-world milestone signboards & discovery checkmarks
     for (const lm of LANDMARKS) {
       const screenX = lm.x - this.camX;
       if (screenX < -60 || screenX > this.viewW + 60) continue;
@@ -786,7 +1137,7 @@ export class PlatformerEngine {
       );
     }
 
-    // 5. Particles (dust, sparkles, embers, and cozy pixel hearts!)
+    // 6. Particles (dust, snow, pollen, sparkles, embers, campfire hearts)
     for (const pt of this.particles) {
       const alpha = Math.max(0, Math.min(1, pt.life / pt.maxLife));
       ctx.globalAlpha = alpha;
@@ -799,24 +1150,22 @@ export class PlatformerEngine {
     }
     ctx.globalAlpha = 1;
 
-    // 6. Brindle Cardigan Welsh Corgi (18x12)
+    // 7. Brindle Cardigan Welsh Corgi (28x16)
     const corgiFrame = this.pickCorgiFrame();
     const corgiScreenX = this.cx - this.camX;
-    // Soft ground contact shadow under corgi
     if (this.cOnGround) {
       ctx.fillStyle = "rgba(10, 10, 18, 0.32)";
       ctx.fillRect(Math.round(corgiScreenX + 5), Math.round(this.cy + CORGI_H - 1), 17, 2);
     }
     drawSprite(ctx, CORGI_FRAMES[corgiFrame], CORGI_PALETTE, corgiScreenX, this.cy, this.cFacingLeft);
 
-    // Crisp pixel "WOOF!" speech bubble above corgi when barking!
     if (this.cBarkTimer > 0) {
       const pop = this.cBarkTimer > 0.72 ? 2 : this.cBarkTimer > 0.64 ? 1 : 0;
       const bubbleX = corgiScreenX + (this.cFacingLeft ? 6 : CORGI_W - 6);
       drawWoofBubble(ctx, bubbleX, this.cy, pop);
     }
 
-    // 7. Minimalist Pixel Traveler (14x22) with subtle landing settle / takeoff stretch
+    // 8. Minimalist Pixel Traveler (14x22)
     const playerFrame = this.pickPlayerFrame();
     const playerScreenX = this.px - this.camX;
     const settleOffsetY = this.landSquashTimer > 0 ? 1 : this.jumpStretchTimer > 0 ? -1 : 0;
@@ -832,30 +1181,43 @@ export class PlatformerEngine {
       this.py + settleOffsetY,
       this.facingLeft,
     );
+
+    // 9. Crystal Caverns atmospheric dynamic lantern lighting!
+    const lights: Array<{ x: number; y: number; r: number; color?: string }> = [
+      { x: this.px + PLAYER_W / 2, y: this.py + 8, r: 74, color: "#ffd28a" },
+      { x: this.cx + CORGI_W / 2, y: this.cy + 8, r: 44, color: "#ffe4b5" },
+      { x: 1850, y: 136, r: 66, color: "#f5a642" }, // Pintboard cellar candles
+      { x: 2210, y: 122, r: 66, color: "#f0c869" }, // Lotbook brass vault glow
+    ];
+    for (const cr of DASH_CRYSTALS) {
+      if (!this.crystalCooldowns.has(cr.id)) {
+        lights.push({ x: cr.x, y: cr.y, r: 42, color: cr.color });
+      }
+    }
+    drawCavernLighting(ctx, this.camX, this.viewW, lights);
   }
 
   private pickPlayerFrame(): PlayerFrameKey {
     if (!this.onGround) return this.vy < 0 ? "jump" : "fall";
     if (Math.abs(this.vx) > 12) {
-      const idx = Math.floor(this.runTimer) % 4;
+      const idx = Math.abs(Math.floor(this.runTimer)) % 4;
       return idx === 0 ? "run0" : idx === 1 ? "run1" : idx === 2 ? "run2" : "run3";
     }
     if (this.blinkDuration > 0) return "idleBlink";
-    return Math.floor(this.elapsed * 2) % 2 === 0 ? "idle0" : "idle1";
+    return Math.abs(Math.floor(this.elapsed * 2)) % 2 === 0 ? "idle0" : "idle1";
   }
 
   private pickCorgiFrame(): CorgiFrameKey {
     if (this.cBarkTimer > 0.38) return "bark";
     if (!this.cOnGround) return "jump";
     if (Math.abs(this.cvx) > 10) {
-      return Math.floor(this.cRunTimer) % 2 === 0 ? "run0" : "run1";
+      return Math.abs(Math.floor(this.cRunTimer)) % 2 === 0 ? "run0" : "run1";
     }
     const nearCampfire =
-      Math.hypot(this.px + PLAYER_W / 2 - CAMPFIRE_X, this.py + PLAYER_H - CAMPFIRE_Y) < 70;
+      Math.hypot(this.px + PLAYER_W / 2 - CAMPFIRE_X, this.py + PLAYER_H - CAMPFIRE_Y) < 75;
     if (this.cIdleTimer > 2.5 || (nearCampfire && this.cIdleTimer > 0.7 && this.playerIdleTimer > 0.4)) {
-      return Math.floor(this.elapsed * 2.4) % 2 === 0 ? "sit0" : "sit1";
+      return Math.abs(Math.floor(this.elapsed * 2.4)) % 2 === 0 ? "sit0" : "sit1";
     }
-    // Smooth 3-frame tail wag cycle (0 -> 1 -> 2 -> 1)
     const wagSeq: CorgiFrameKey[] = ["idle0", "idle1", "idle2", "idle1"];
     return wagSeq[Math.abs(Math.floor(this.elapsed * 5.2)) % wagSeq.length]!;
   }

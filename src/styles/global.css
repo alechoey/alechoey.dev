@@ -669,6 +669,95 @@ a:focus-visible {
 }
 
 /* ==========================================================================
+   Floating Biome Entry Banner (Celeste / Hollow Knight Chapter Reveal)
+   ========================================================================== */
+
+.biome-banner {
+  position: fixed;
+  top: 64px;
+  left: 50%;
+  z-index: 26;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 9px 22px 10px;
+  border-radius: 9px;
+  background: var(--hud-bg);
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--hud-border));
+  box-shadow:
+    var(--hud-highlight),
+    0 18px 42px rgba(0, 0, 0, 0.42),
+    0 0 28px color-mix(in srgb, var(--accent) 12%, transparent);
+  backdrop-filter: blur(16px) saturate(135%);
+  -webkit-backdrop-filter: blur(16px) saturate(135%);
+  text-align: center;
+  pointer-events: none;
+  user-select: none;
+  opacity: 0;
+  transform: translate(-50%, -8px) scale(0.985);
+  transition:
+    opacity 460ms var(--ease-out),
+    transform 460ms var(--ease-out),
+    border-color 260ms ease;
+}
+
+.biome-banner.is-visible {
+  opacity: 1;
+  transform: translate(-50%, 0) scale(1);
+  transition:
+    opacity 320ms var(--ease-out),
+    transform 360ms var(--ease-out),
+    border-color 260ms ease;
+}
+
+.biome-banner-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.biome-banner-rule {
+  width: 18px;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--accent) 65%, transparent),
+    transparent
+  );
+}
+
+.biome-banner-code {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.14em;
+  color: var(--accent);
+}
+
+.biome-banner-title {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.biome-banner-hint {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.biome-banner-hint[data-empty="true"] {
+  display: none;
+}
+
+/* ==========================================================================
    Bottom HUD: Key Hints, Minimap Rail & Mobile Touch Pad
    ========================================================================== */
 
@@ -717,6 +806,51 @@ a:focus-visible {
   font-size: 10px;
 }
 
+.world-track-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+}
+
+.biome-mechanic-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3.5px 9px;
+  border-radius: 6px;
+  background: var(--hud-bg);
+  border: 1px solid var(--hud-border);
+  box-shadow: var(--hud-highlight);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.015em;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  transition: border-color 240ms ease, opacity 200ms ease;
+}
+
+.biome-mechanic-badge[data-empty="true"] {
+  display: none;
+}
+
+.mechanic-pip {
+  width: 4.5px;
+  height: 4.5px;
+  border-radius: 1px;
+  background: var(--accent);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--accent) 70%, transparent);
+  transform: rotate(45deg);
+  flex: 0 0 auto;
+  transition: background-color 240ms ease, box-shadow 240ms ease;
+}
+
+.mechanic-text {
+  color: var(--ink-secondary);
+}
+
 .world-track {
   display: flex;
   align-items: center;
@@ -738,6 +872,7 @@ a:focus-visible {
   letter-spacing: 0.04em;
   text-transform: uppercase;
   min-width: 62px;
+  white-space: nowrap;
 }
 
 .track-rail {
@@ -1329,6 +1464,26 @@ a.plain-contact-value:hover {
 
   .key-hints {
     display: none;
+  }
+
+  .biome-mechanic-badge {
+    display: none;
+  }
+
+  .biome-banner {
+    top: auto;
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 60px);
+    padding: 8px 16px 9px;
+    max-width: calc(100vw - 24px);
+  }
+
+  .biome-banner-title {
+    font-size: 12px;
+  }
+
+  .biome-banner-hint {
+    font-size: 10px;
+    white-space: normal;
   }
 
   .world-track {

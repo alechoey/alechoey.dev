@@ -9,6 +9,7 @@ export class SoundFX {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
+  private lastWhooshMs = 0;
 
   private ensure(): { ctx: AudioContext; out: AudioNode } | null {
     if (!this.enabled) return null;
@@ -57,7 +58,7 @@ export class SoundFX {
     if (this.noiseBuffer && this.noiseBuffer.sampleRate === ctx.sampleRate) {
       return this.noiseBuffer;
     }
-    const length = Math.floor(ctx.sampleRate * 0.12);
+    const length = Math.floor(ctx.sampleRate * 0.45);
     const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < length; i++) {
@@ -397,6 +398,217 @@ export class SoundFX {
       attack: 0.08,
       cutoff: 1800,
       detune: -4,
+    });
+  }
+
+  /**
+   * Bouncy wooden-marimba upward spring boing for Redwood Forest bounce mushrooms.
+   */
+  shroom(): void {
+    const audio = this.ensure();
+    if (!audio) return;
+    const { ctx, out } = audio;
+    const now = ctx.currentTime;
+
+    // Hollow wooden marimba body with playful springy pre-dip and upward bend
+    this.playTone(ctx, out, {
+      type: "sine",
+      startTime: now,
+      duration: 0.22,
+      freqStart: 250,
+      freqMid: { timeOffset: 0.024, freq: 196 },
+      freqEnd: 587.33,
+      peakGain: 0.088,
+      attack: 0.004,
+      cutoff: 1800,
+      q: 1.4,
+    });
+
+    // Woody marimba mallet knock overtone (quick resonant wooden bar strike)
+    this.playTone(ctx, out, {
+      type: "triangle",
+      startTime: now,
+      duration: 0.075,
+      freqStart: 760,
+      freqEnd: 520,
+      peakGain: 0.048,
+      attack: 0.002,
+      cutoff: 2100,
+      q: 1.9,
+    });
+
+    // Warm rising fifth harmonic bounce bloom
+    this.playTone(ctx, out, {
+      type: "triangle",
+      startTime: now + 0.02,
+      duration: 0.19,
+      freqStart: 370,
+      freqEnd: 880,
+      peakGain: 0.036,
+      attack: 0.008,
+      cutoff: 2200,
+      detune: 5,
+    });
+  }
+
+  /**
+   * Sparkling high glassy triad chime for Crystal Caverns Celeste-style dash crystals.
+   */
+  crystal(): void {
+    const audio = this.ensure();
+    if (!audio) return;
+    const { ctx, out } = audio;
+    const base = ctx.currentTime;
+
+    // Shimmering A-major glassy triad + octave bell sparkle (A5 -> C#6 -> E6 -> A6)
+    const notes = [880.0, 1108.73, 1318.51, 1760.0];
+    notes.forEach((freq, i) => {
+      const t = base + i * 0.032;
+      const isLast = i === notes.length - 1;
+      const dur = isLast ? 0.34 : 0.22;
+
+      // Pure glassy bell core
+      this.playTone(ctx, out, {
+        type: "sine",
+        startTime: t,
+        duration: dur,
+        freqStart: freq,
+        freqEnd: freq * 1.003,
+        peakGain: isLast ? 0.05 : 0.044,
+        attack: 0.004,
+        cutoff: 3200,
+        q: 1.1,
+      });
+
+      // Delicate detuned crystalline shimmer harmonic
+      this.playTone(ctx, out, {
+        type: "triangle",
+        startTime: t + 0.005,
+        duration: dur * 0.78,
+        freqStart: freq * 1.5,
+        peakGain: isLast ? 0.02 : 0.016,
+        attack: 0.005,
+        cutoff: 3300,
+        detune: i % 2 === 0 ? 7 : -7,
+      });
+    });
+  }
+
+  /**
+   * Subtle low soft pebble rattle/crack for Crystal Caverns crumbling stone ledges.
+   */
+  crumble(): void {
+    const audio = this.ensure();
+    if (!audio) return;
+    const { ctx, out } = audio;
+    const now = ctx.currentTime;
+
+    // Soft low stone fracture thud
+    this.playTone(ctx, out, {
+      type: "sine",
+      startTime: now,
+      duration: 0.08,
+      freqStart: 152,
+      freqEnd: 66,
+      peakGain: 0.044,
+      attack: 0.003,
+      cutoff: 440,
+    });
+
+    // Secondary muted stone shift
+    this.playTone(ctx, out, {
+      type: "triangle",
+      startTime: now + 0.046,
+      duration: 0.06,
+      freqStart: 215,
+      freqEnd: 108,
+      peakGain: 0.026,
+      attack: 0.003,
+      cutoff: 620,
+    });
+
+    // Staggered filtered pebble rattle taps
+    const taps = [
+      { offset: 0.0, freq: 520, dur: 0.036, gain: 0.024 },
+      { offset: 0.036, freq: 780, dur: 0.032, gain: 0.02 },
+      { offset: 0.076, freq: 430, dur: 0.04, gain: 0.022 },
+      { offset: 0.118, freq: 640, dur: 0.034, gain: 0.015 },
+    ];
+
+    const noise = this.getNoiseBuffer(ctx);
+    for (const tap of taps) {
+      const t = now + tap.offset;
+      const src = ctx.createBufferSource();
+      src.buffer = noise;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.setValueAtTime(tap.freq, t);
+      filter.Q.setValueAtTime(2.2, t);
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(tap.gain, t + 0.004);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + tap.dur);
+
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(out);
+      src.start(t);
+      src.stop(t + tap.dur + 0.01);
+    }
+  }
+
+  /**
+   * Gentle filtered breathy air/wind swell for Brooklyn steam vents & Summit alpine gusts.
+   * Internally throttled with a 400ms cooldown so standing in an updraft never spams audio.
+   */
+  whoosh(): void {
+    if (!this.enabled) return;
+    const nowMs = typeof performance !== "undefined" ? performance.now() : Date.now();
+    if (nowMs - this.lastWhooshMs < 400) return;
+
+    const audio = this.ensure();
+    if (!audio) return;
+    this.lastWhooshMs = nowMs;
+
+    const { ctx, out } = audio;
+    const now = ctx.currentTime;
+    const dur = 0.34;
+
+    // Breathy bandpass-swept noise swell
+    const src = ctx.createBufferSource();
+    src.buffer = this.getNoiseBuffer(ctx);
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.setValueAtTime(320, now);
+    filter.frequency.exponentialRampToValueAtTime(920, now + 0.13);
+    filter.frequency.exponentialRampToValueAtTime(420, now + dur);
+    filter.Q.setValueAtTime(1.45, now);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.036, now + 0.1);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(out);
+    src.start(now);
+    src.stop(now + dur + 0.02);
+
+    // Ultra-soft airy flute-like wind undertone
+    this.playTone(ctx, out, {
+      type: "sine",
+      startTime: now + 0.02,
+      duration: 0.3,
+      freqStart: 410,
+      freqMid: { timeOffset: 0.12, freq: 590 },
+      freqEnd: 460,
+      peakGain: 0.011,
+      attack: 0.095,
+      cutoff: 1400,
     });
   }
 }

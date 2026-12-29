@@ -5,6 +5,12 @@ import { BIOMES, LANDMARKS, PROFILE } from "../data/site";
 import Base from "../layouts/Base.astro";
 
 const initial = LANDMARKS[0]!;
+const initialBiome = BIOMES[0]! as (typeof BIOMES)[number] & {
+  biomeName?: string;
+  mechanicHint?: string;
+};
+const initialBiomeName = initialBiome.biomeName ?? initialBiome.label;
+const initialMechanicHint = initialBiome.mechanicHint ?? "";
 const worldEnd = BIOMES[BIOMES.length - 1]!.xEnd;
 ---
 
@@ -99,6 +105,29 @@ const worldEnd = BIOMES[BIOMES.length - 1]!.xEnd;
       <!-- Floating Editorial Context Card -->
       <ContextCard initial={initial} />
 
+      <!-- Floating Chapter-Style Biome Entry Banner -->
+      <div
+        class="biome-banner hud-game-only"
+        data-biome-banner
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+      >
+        <div class="biome-banner-eyebrow">
+          <span class="biome-banner-rule" aria-hidden="true"></span>
+          <span class="biome-banner-code" data-banner-code>{initialBiome.code}</span>
+          <span class="biome-banner-rule" aria-hidden="true"></span>
+        </div>
+        <div class="biome-banner-title" data-banner-title>{initialBiomeName}</div>
+        <div
+          class="biome-banner-hint"
+          data-banner-hint
+          data-empty={initialMechanicHint ? "false" : "true"}
+        >
+          {initialMechanicHint}
+        </div>
+      </div>
+
       <!-- Bottom Controls & World Progress Minimap -->
       <div class="hud-bottom">
         <div class="key-hints" aria-hidden="true">
@@ -112,23 +141,35 @@ const worldEnd = BIOMES[BIOMES.length - 1]!.xEnd;
           <button type="button" class="touch-btn" data-touch="right" aria-label="Move right">▶</button>
         </div>
 
-        <div class="world-track" aria-label="World progress">
-          <span class="track-biome" data-track-biome>{BIOMES[0]!.label}</span>
-          <div class="track-rail" aria-hidden="true">
-            <div class="track-rail-bg">
-              <div class="track-fill" data-track-fill></div>
-              {LANDMARKS.map((lm, idx) => (
-                <span
-                  class="track-landmark-dot"
-                  data-track-dot={lm.id}
-                  data-discovered={idx === 0 ? "true" : "false"}
-                  style={`left: ${((lm.x / worldEnd) * 100).toFixed(1)}%`}
-                ></span>
-              ))}
-              <div class="track-thumb" data-track-thumb></div>
-            </div>
+        <div class="world-track-group">
+          <div
+            class="biome-mechanic-badge"
+            data-mechanic-badge
+            data-empty={initialMechanicHint ? "false" : "true"}
+            aria-label="Active biome mechanics"
+          >
+            <span class="mechanic-pip" aria-hidden="true"></span>
+            <span class="mechanic-text" data-mechanic-hint>{initialMechanicHint}</span>
           </div>
-          <span class="track-pct" data-track-pct>0%</span>
+
+          <div class="world-track" aria-label="World progress">
+            <span class="track-biome" data-track-biome>{initialBiomeName}</span>
+            <div class="track-rail" aria-hidden="true">
+              <div class="track-rail-bg">
+                <div class="track-fill" data-track-fill></div>
+                {LANDMARKS.map((lm, idx) => (
+                  <span
+                    class="track-landmark-dot"
+                    data-track-dot={lm.id}
+                    data-discovered={idx === 0 ? "true" : "false"}
+                    style={`left: ${((lm.x / worldEnd) * 100).toFixed(1)}%`}
+                  ></span>
+                ))}
+                <div class="track-thumb" data-track-thumb></div>
+              </div>
+            </div>
+            <span class="track-pct" data-track-pct>0%</span>
+          </div>
         </div>
 
         <div class="touch-pad">
@@ -151,11 +192,16 @@ const worldEnd = BIOMES[BIOMES.length - 1]!.xEnd;
 </Base>
 
 <script>
-  import { LANDMARKS, type BiomeId, type LandmarkData } from "../data/site";
+  import { LANDMARKS, type BiomeDef, type BiomeId, type LandmarkData } from "../data/site";
   import { PlatformerEngine } from "../game/engine";
 
   type ExtendedEngine = PlatformerEngine & {
     warpToLandmark?: (id: string) => void;
+  };
+
+  type BiomeWithMeta = BiomeDef & {
+    biomeName?: string;
+    mechanicHint?: string;
   };
 
   const shell = document.querySelector<HTMLElement>("[data-shell]");
@@ -178,6 +224,13 @@ const worldEnd = BIOMES[BIOMES.length - 1]!.xEnd;
   const trackFill = document.querySelector<HTMLElement>("[data-track-fill]");
   const trackThumb = document.querySelector<HTMLElement>("[data-track-thumb]");
   const trackPct = document.querySelector<HTMLElement>("[data-track-pct]");
+  const mechanicBadge = document.querySelector<HTMLElement>("[data-mechanic-badge]");
+  const mechanicHintEl = document.querySelector<HTMLElement>("[data-mechanic-hint]");
+
+  const biomeBanner = document.querySelector<HTMLElement>("[data-biome-banner]");
+  const bannerCode = document.querySelector<HTMLElement>("[data-banner-code]");
+  const bannerTitle = document.querySelector<HTMLElement>("[data-banner-title]");
+  const bannerHint = document.querySelector<HTMLElement>("[data-banner-hint]");
 
   const warpBtns = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-warp]"));
   const pipBtns = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-landmark-pip]"));
@@ -198,7 +251,36 @@ const worldEnd = BIOMES[BIOMES.length - 1]!.xEnd;
   let currentLandmarkIdx = 0;
   let lastRenderedLandmarkId = LANDMARKS[0]!.id;
   let lastEngineLandmarkId: string | null = LANDMARKS[0]!.id;
+  let lastBiomeId: BiomeId | null = null;
+  let bannerHideTimer: number | null = null;
   let engineRef: ExtendedEngine | null = null;
+
+  function showBiomeBanner(biome: BiomeWithMeta) {
+    if (!biomeBanner || shell?.dataset.mode === "plain") return;
+    const displayName = biome.biomeName ?? biome.label;
+    const hint = biome.mechanicHint ?? "";
+
+    if (bannerCode) bannerCode.textContent = biome.code;
+    if (bannerTitle) bannerTitle.textContent = displayName;
+    if (bannerHint) {
+      bannerHint.textContent = hint;
+      bannerHint.dataset.empty = hint ? "false" : "true";
+    }
+
+    if (bannerHideTimer !== null) {
+      window.clearTimeout(bannerHideTimer);
+      bannerHideTimer = null;
+    }
+
+    biomeBanner.classList.remove("is-visible");
+    void biomeBanner.offsetWidth;
+    biomeBanner.classList.add("is-visible");
+
+    bannerHideTimer = window.setTimeout(() => {
+      biomeBanner.classList.remove("is-visible");
+      bannerHideTimer = null;
+    }, 2200);
+  }
 
   // Live NYC (America/New_York) clock
   const nycFormatter = new Intl.DateTimeFormat("en-US", {
@@ -377,17 +459,29 @@ const worldEnd = BIOMES[BIOMES.length - 1]!.xEnd;
   if (canvas) {
     const engine: ExtendedEngine = new PlatformerEngine(canvas, {
       onStateChange: ({ biome, landmark, discoveredCount, totalLandmarks: total, progress }) => {
-        document.documentElement.style.setProperty("--accent", biome.accent);
+        const biomeMeta = biome as BiomeWithMeta;
+        const displayName = biomeMeta.biomeName ?? biomeMeta.label;
+        const hint = biomeMeta.mechanicHint ?? "";
+
+        document.documentElement.style.setProperty("--accent", biomeMeta.accent);
 
         const pct = Math.max(0, Math.min(100, Math.round(progress * 100)));
         const visualPct = Math.max(2, pct);
-        if (trackBiome) trackBiome.textContent = biome.label;
+        if (trackBiome) trackBiome.textContent = displayName;
         if (trackFill) trackFill.style.width = `${visualPct}%`;
         if (trackThumb) trackThumb.style.left = `${visualPct}%`;
         if (trackPct) trackPct.textContent = `${pct}%`;
 
+        if (mechanicHintEl) mechanicHintEl.textContent = hint;
+        if (mechanicBadge) mechanicBadge.dataset.empty = hint ? "false" : "true";
+
+        if (lastBiomeId !== null && lastBiomeId !== biomeMeta.id) {
+          showBiomeBanner(biomeMeta);
+        }
+        lastBiomeId = biomeMeta.id;
+
         for (const btn of warpBtns) {
-          btn.dataset.active = btn.dataset.warp === biome.id ? "true" : "false";
+          btn.dataset.active = btn.dataset.warp === biomeMeta.id ? "true" : "false";
         }
 
         if (landmark) {
