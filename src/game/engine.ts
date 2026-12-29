@@ -110,6 +110,8 @@ export class PlatformerEngine {
   private cvy = 0;
   private cFacingLeft = false;
   private cOnGround = true;
+  private cAirJumps = 1;
+  private cStrandedTimer = 0;
   private cBarkTimer = 0;
   private cRunTimer = 0;
   private cIdleTimer = 0;
@@ -504,23 +506,55 @@ export class PlatformerEngine {
     const nearCampfire =
       Math.hypot(this.px + PLAYER_W / 2 - CAMPFIRE_X, this.py + PLAYER_H - CAMPFIRE_Y) < 70;
 
-    // Target spot ~32px behind Alec, or cozily beside the campfire when near it!
-    const followOffset = this.facingLeft ? 22 : -34;
-    const targetX = Math.max(8, Math.min(WORLD_WIDTH - 24, this.px + followOffset));
+    // Find the platform Alec is standing on (or directly above) so the corgi always aims safely onto it!
+    const playerCenterX = this.px + PLAYER_W / 2;
+    const playerBottom = this.py + PLAYER_H;
+    const playerPlat =
+      PLATFORMS.find(
+        (p) =>
+          playerCenterX >= p.x &&
+          playerCenterX <= p.x + p.w &&
+          Math.abs(playerBottom - p.y) <= 6,
+      ) ?? null;
+
+    // Preferred spot ~32px behind Alec, clamped inside Alec's platform so the corgi never walks off its edge!
+    let targetX = this.px + (this.facingLeft ? 22 : -34);
+    if (playerPlat && playerPlat.w >= CORGI_W + 8) {
+      const minX = playerPlat.x + 2;
+      const maxX = playerPlat.x + playerPlat.w - CORGI_W - 2;
+      // If behind Alec is off the platform edge, sit on the other side of Alec instead!
+      if (targetX < minX || targetX > maxX) {
+        const altX = this.px + (this.facingLeft ? -34 : 22);
+        targetX = Math.max(minX, Math.min(maxX, altX));
+      } else {
+        targetX = Math.max(minX, Math.min(maxX, targetX));
+      }
+    } else {
+      targetX = Math.max(8, Math.min(WORLD_WIDTH - CORGI_W - 8, targetX));
+    }
+
     const dx = targetX - this.cx;
     const dy = this.py + (PLAYER_H - CORGI_H) - this.cy;
 
-    // Teleport gently if ever far behind
-    if (Math.abs(dx) > 195) {
-      this.cx = targetX;
-      this.cy = this.py + (PLAYER_H - CORGI_H);
-      this.cvx = 0;
-      this.cvy = 0;
-      return;
+    // Track if corgi is separated far from Alec; rescue with a joyful spring onto Alec's ledge
+    if (Math.hypot(dx, dy) > 170) {
+      this.cStrandedTimer += dt;
+      if (this.cStrandedTimer > 1.2 || Math.abs(dx) > 220) {
+        this.cx = targetX;
+        this.cy = this.py + (PLAYER_H - CORGI_H) - 10;
+        this.cvx = 0;
+        this.cvy = -80;
+        this.cOnGround = false;
+        this.cStrandedTimer = 0;
+        this.spawnBurst(this.cx + CORGI_W / 2, this.cy + CORGI_H / 2, "#faf5eb", 8);
+        return;
+      }
+    } else {
+      this.cStrandedTimer = 0;
     }
 
-    if (Math.abs(dx) > 5) {
-      const speed = Math.min(110, Math.max(50, Math.abs(dx) * 2.5));
+    if (Math.abs(dx) > 4) {
+      const speed = Math.min(138, Math.max(58, Math.abs(dx) * 3.0));
       this.cvx = Math.sign(dx) * speed;
       this.cFacingLeft = dx < 0;
       this.cRunTimer += dt * 12;
@@ -538,25 +572,39 @@ export class PlatformerEngine {
       }
     }
 
-    // Hop eagerly up when Alec is on a higher platform
-    if (this.cOnGround && dy < -14 && Math.abs(dx) < 92) {
-      this.cvy = -212;
-      this.cOnGround = false;
-      this.cIdleTimer = 0;
-      this.spawnDustPuff(this.cx + CORGI_W / 2, this.cy + CORGI_H, "#e8dfd1", 4);
+    // Dynamic super-corgi jump scaled to reach ANY platform Alec is on!
+    if (this.cOnGround) {
+      this.cAirJumps = 1;
+      if (dy < -10 && Math.abs(dx) < 130) {
+        const neededH = Math.abs(dy) + 18;
+        const neededVel = -Math.min(350, Math.max(215, Math.sqrt(2 * GRAVITY * neededH)));
+        this.cvy = neededVel;
+        this.cOnGround = false;
+        this.cIdleTimer = 0;
+        this.spawnDustPuff(this.cx + CORGI_W / 2, this.cy + CORGI_H, "#e8dfd1", 5);
+      }
+    } else if (this.cAirJumps > 0 && this.cvy > -15 && dy < -10 && Math.abs(dx) < 120) {
+      // Adorable mid-air double-hop so the corgi ALWAYS clears high platforms!
+      const neededH = Math.abs(dy) + 16;
+      this.cvy = -Math.min(280, Math.max(175, Math.sqrt(2 * GRAVITY * neededH)));
+      this.cAirJumps = 0;
+      this.spawnBurst(this.cx + CORGI_W / 2, this.cy + CORGI_H, "#f7e6c4", 5);
     }
 
     const prevBottom = this.cy + CORGI_H;
     this.cvy = Math.min(340, this.cvy + GRAVITY * dt);
-    this.cx += this.cvx * dt;
+    this.cx = Math.max(4, Math.min(WORLD_WIDTH - CORGI_W - 4, this.cx + this.cvx * dt));
     this.cy += this.cvy * dt;
 
     this.cOnGround = false;
     for (const p of PLATFORMS) {
-      const overlapX = this.cx + CORGI_W - 3 > p.x && this.cx + 3 < p.x + p.w;
+      const overlapX = this.cx + CORGI_W - 4 > p.x && this.cx + 4 < p.x + p.w;
       if (!overlapX) continue;
-      if (p.oneWay && dy > 22) continue;
-      if (this.cvy >= 0 && prevBottom <= p.y + 5 && this.cy + CORGI_H >= p.y) {
+      // Drop through one-way platforms if Alec is below us
+      if (p.oneWay && dy > 18) continue;
+      // If Alec is standing on a specific higher platform, don't get snagged on a lower one-way ledge while climbing
+      if (p.oneWay && playerPlat && p.y > playerPlat.y + 8 && Math.abs(dx) < 85) continue;
+      if (this.cvy >= 0 && prevBottom <= p.y + 6 && this.cy + CORGI_H >= p.y) {
         this.cy = p.y - CORGI_H;
         this.cvy = 0;
         this.cOnGround = true;
